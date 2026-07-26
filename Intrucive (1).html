@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intrucive — Deep Space Mission Designer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%230b3d91'/%3E%3Cpath d='M50 15 L65 45 L50 38 L35 45 Z' fill='%23fc3d21'/%3E%3Cpath d='M50 38 L50 85' stroke='%23fc3d21' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='12' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg-primary: #080810;
+    --bg-panel: #0c0c18;
+    --bg-dark: #05050a;
+    --border: #1a1a35;
+    --border-hover: #2a2a55;
+    --text-primary: #c8d4e0;
+    --text-dim: #5a6a7a;
+    --text-bright: #e8f0f8;
+    --accent-blue: #6ab0ff;
+    --accent-cyan: #00d4aa;
+    --accent-green: #1dd1a1;
+    --accent-orange: #ff9f43;
+    --accent-red: #ff4757;
+    --accent-purple: #a29bfe;
+    --accent-yellow: #ffeaa7;
+    --accent-pink: #fd79a8;
+    --power: #ff9f43;
+    --mass: #6ab0ff;
+    --cost: #ff4757;
+    --data: #00d4aa;
+    --thermal: #ff4757;
+    --fuel: #ffeaa7;
+    --health: #1dd1a1;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'SF Mono', 'Courier New', monospace;
+    overflow: hidden;
+    height: 100vh;
+    font-size: 11px;
+  }
+  .container {
+    display: grid;
+    grid-template-columns: 360px 1fr 360px;
+    grid-template-rows: 44px 1fr 220px;
+    height: 100vh;
+    gap: 2px;
+    background: var(--border);
+  }
+  .panel {
+    background: var(--bg-panel);
+    padding: 10px 12px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+  }
+  .header {
+    grid-column: 1 / -1;
+    background: var(--bg-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 2px solid var(--border);
+  }
+  .header h1 {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: var(--accent-blue);
+    font-weight: 600;
+  }
+  .header .status {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: monospace;
+  }
+  .header .status-live {
+    color: var(--accent-green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .left-panel { grid-row: 2 / 3; }
+  .center-panel {
+    grid-row: 2 / 3;
+    position: relative;
+    background: var(--bg-dark);
+    overflow: hidden;
+    padding: 0;
+  }
+  .right-panel { grid-row: 2 / 3; }
+  .bottom-panel {
+    grid-column: 1 / -1;
+    grid-row: 3 / 4;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2px;
+  }
+  .sub-panel {
+    background: var(--bg-panel);
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  h2 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent-purple);
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+    font-weight: 600;
+  }
+
+  .component-slot {
+    background: var(--bg-dark);
+    border: 1px dashed var(--border-hover);
+    padding: 8px 10px;
+    margin-bottom: 5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 10px;
+    border-radius: 4px;
+    position: relative;
+  }
+  .component-slot:hover {
+    border-color: var(--accent-blue);
+    background: #0f1020;
+  }
+  .component-slot.occupied {
+    border-style: solid;
+    border-color: var(--accent-blue);
+    background: #0a1020;
+  }
+  .component-slot.selected {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 10px rgba(0,212,170,0.15);
+  }
+  .component-slot.degraded {
+    border-color: var(--accent-orange);
+    background: #1a1000;
+  }
+  .component-slot.failed {
+    border-color: var(--accent-red);
+    background: #1a0505;
+    opacity: 0.6;
+  }
+  .component-slot .slot-label {
+    font-size: 8px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .component-item {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    margin-bottom: 4px;
+    cursor: pointer;
+    font-size: 10px;
+    transition: all 0.2s;
+    border-radius: 4px;
+  }
+  .component-item:hover {
+    border-color: var(--accent-blue);
+    background: #0f1020;
+  }
+  .component-item .name {
+    color: var(--accent-blue);
+    font-weight: 600;
+  }
+  .component-item .stats {
+    color: var(--text-dim);
+    font-size: 9px;
+    margin-top: 3px;
+    display: flex;
+    gap: 8px;
+  }
+  .component-item .stat-tag {
+    background: #1a1a30;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 8px;
+  }
+
+  .stat-bar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 10px;
+  }
+  .stat-bar label {
+    width: 70px;
+    color: var(--text-dim);
+    font-size: 9px;
+    text-transform: uppercase;
+  }
+  .stat-bar .bar {
+    flex: 1;
+    height: 8px;
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    margin: 0 8px;
+    position: relative;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .stat-bar .bar-fill {
+    height: 100%;
+    transition: width 0.4s ease;
+    border-radius: 3px;
+  }
+  .stat-bar .bar-fill.power { background: linear-gradient(90deg, #ff6b35, var(--power)); }
+  .stat-bar .bar-fill.mass { background: linear-gradient(90deg, #4a90d9, var(--mass)); }
+  .stat-bar .bar-fill.cost { background: linear-gradient(90deg, #ff6b6b, var(--cost)); }
+  .stat-bar .bar-fill.data { background: linear-gradient(90deg, #00b894, var(--data)); }
+  .stat-bar .bar-fill.thermal { background: linear-gradient(90deg, #ff7675, var(--thermal)); }
+  .stat-bar .bar-fill.fuel { background: linear-gradient(90deg, #fdcb6e, var(--fuel)); }
+  .stat-bar .bar-fill.health { background: linear-gradient(90deg, #00b894, var(--health)); }
+  .stat-bar .value {
+    width: 55px;
+    text-align: right;
+    color: var(--text-bright);
+    font-family: monospace;
+    font-size: 10px;
+  }
+
+  .btn {
+    background: var(--bg-dark);
+    border: 1px solid var(--border-hover);
+    color: var(--accent-blue);
+    padding: 8px 14px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    margin-top: 6px;
+    width: 100%;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .btn:hover {
+    background: #1a1a35;
+    border-color: var(--accent-blue);
+  }
+  .btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .btn.launch {
+    background: linear-gradient(135deg, #1a3a1a, #0f2f0f);
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+  }
+  .btn.launch:hover {
+    background: linear-gradient(135deg, #1a4a1a, #0f3f0f);
+  }
+  .btn.danger {
+    background: linear-gradient(135deg, #3a1a1a, #2f0f0f);
+    border-color: var(--accent-red);
+    color: var(--accent-red);
+  }
+  .btn.warning {
+    background: linear-gradient(135deg, #3a2a0a, #2f1f0f);
+    border-color: var(--accent-orange);
+    color: var(--accent-orange);
+  }
+
+  #spaceCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .telemetry-line {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+    font-family: monospace;
+    padding: 2px 4px;
+    border-radius: 2px;
+  }
+  .telemetry-line.new {
+    color: var(--accent-cyan);
+    background: rgba(0,212,170,0.05);
+    animation: fadeIn 0.4s;
+  }
+  .telemetry-line.warn {
+    color: var(--accent-orange);
+    background: rgba(255,159,67,0.05);
+  }
+  .telemetry-line.crit {
+    color: var(--accent-red);
+    background: rgba(255,71,87,0.08);
+  }
+  .telemetry-line.science {
+    color: var(--accent-purple);
+    background: rgba(162,155,254,0.05);
+  }
+  .telemetry-line.cmd {
+    color: var(--accent-yellow);
+    background: rgba(255,234,167,0.05);
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-5px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .mission-phase {
+    font-size: 9px;
+    padding: 4px 8px;
+    margin-bottom: 3px;
+    border-left: 3px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 0 4px 4px 0;
+  }
+  .mission-phase.active {
+    border-left-color: var(--accent-blue);
+    color: var(--text-bright);
+    background: rgba(106,176,255,0.05);
+  }
+  .mission-phase.complete {
+    border-left-color: var(--accent-green);
+    color: #4a7a6a;
+  }
+  .mission-phase.failed {
+    border-left-color: var(--accent-red);
+    color: #7a3a3a;
+  }
+
+  .anomaly {
+    background: linear-gradient(135deg, #1a0a0a, #0f0505);
+    border: 1px solid #3a1a1a;
+    padding: 8px 10px;
+    margin-bottom: 5px;
+    font-size: 10px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+  }
+  .anomaly:hover {
+    border-color: var(--accent-red);
+    box-shadow: 0 0 8px rgba(255,71,87,0.1);
+  }
+  .anomaly .title {
+    color: var(--accent-red);
+    font-weight: 600;
+    font-size: 10px;
+  }
+  .anomaly .desc {
+    color: #6a3a3a;
+    margin-top: 3px;
+    font-size: 9px;
+  }
+
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .modal-overlay.active {
+    display: flex;
+  }
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hover);
+    padding: 24px;
+    max-width: 600px;
+    width: 90%;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 8px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal h3 {
+    color: var(--accent-blue);
+    font-size: 14px;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .modal p {
+    font-size: 11px;
+    color: var(--text-primary);
+    line-height: 1.7;
+    margin-bottom: 12px;
+  }
+  .modal .close-btn {
+    background: var(--bg-dark);
+    border: 1px solid var(--border-hover);
+    color: var(--text-primary);
+    padding: 8px 16px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 10px;
+    border-radius: 4px;
+    margin-right: 8px;
+    transition: all 0.2s;
+  }
+  .modal .close-btn:hover {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+  }
+
+  .debug-cmd {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    margin-bottom: 4px;
+    font-size: 10px;
+    cursor: pointer;
+    color: var(--accent-blue);
+    border-radius: 4px;
+    transition: all 0.2s;
+    font-family: monospace;
+  }
+  .debug-cmd:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    background: #0f1520;
+  }
+  .debug-cmd.sent {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .light-delay-indicator {
+    font-size: 10px;
+    color: var(--accent-orange);
+    text-align: center;
+    padding: 6px;
+    background: linear-gradient(135deg, #1a0a00, #0f0500);
+    border: 1px solid #3a1a00;
+    margin-bottom: 8px;
+    border-radius: 4px;
+    font-family: monospace;
+  }
+
+  .science-objective {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    font-size: 10px;
+    border-radius: 4px;
+  }
+  .science-objective.complete {
+    border-color: var(--accent-green);
+    background: linear-gradient(135deg, #0a1a0f, #050f0a);
+  }
+  .science-objective .obj-name {
+    color: var(--text-bright);
+    font-weight: 600;
+  }
+  .science-objective .obj-reward {
+    color: var(--accent-green);
+    font-size: 9px;
+  }
+
+  .data-buffer-bar {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    height: 14px;
+    margin: 4px 0;
+    position: relative;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .data-buffer-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan));
+    transition: width 0.3s;
+    border-radius: 6px;
+  }
+  .data-buffer-fill.warning {
+    background: linear-gradient(90deg, var(--accent-orange), #ff7675);
+  }
+  .data-buffer-fill.critical {
+    background: linear-gradient(90deg, var(--accent-red), #ff6b6b);
+  }
+
+  .it-test-result {
+    font-size: 10px;
+    padding: 5px 8px;
+    margin-bottom: 3px;
+    border-left: 3px solid var(--border);
+    border-radius: 0 4px 4px 0;
+  }
+  .it-test-result.pass {
+    border-left-color: var(--accent-green);
+    color: #5a8a7a;
+    background: rgba(29,209,161,0.03);
+  }
+  .it-test-result.fail {
+    border-left-color: var(--accent-red);
+    color: #8a4a4a;
+    background: rgba(255,71,87,0.03);
+  }
+  .it-test-result.warn {
+    border-left-color: var(--accent-orange);
+    color: #8a6a3a;
+    background: rgba(255,159,67,0.03);
+  }
+
+  .mission-choice {
+    background: var(--bg-dark);
+    border: 1px solid var(--border-hover);
+    padding: 10px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .mission-choice:hover {
+    border-color: var(--accent-blue);
+    background: #0f1020;
+    transform: translateX(3px);
+  }
+  .mission-choice .choice-title {
+    color: var(--accent-blue);
+    font-weight: 600;
+  }
+  .mission-choice .choice-desc {
+    color: var(--text-dim);
+    margin-top: 3px;
+    font-size: 9px;
+  }
+
+  .score-display {
+    font-size: 11px;
+    color: var(--accent-green);
+    text-align: center;
+    padding: 8px;
+    background: linear-gradient(135deg, #0a1a0f, #050f0a);
+    border: 1px solid #1a3a2a;
+    margin-top: 8px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  .probe-name-input {
+    background: var(--bg-dark);
+    border: 1px solid var(--border-hover);
+    color: var(--text-bright);
+    padding: 8px;
+    font-family: inherit;
+    font-size: 11px;
+    width: 100%;
+    margin-bottom: 8px;
+    border-radius: 4px;
+  }
+  .probe-name-input:focus {
+    outline: none;
+    border-color: var(--accent-blue);
+  }
+
+  .degradation-indicator {
+    font-size: 8px;
+    color: var(--accent-orange);
+    margin-top: 2px;
+  }
+
+  .cascade-warning {
+    background: linear-gradient(135deg, #1a0a00, #0f0500);
+    border: 1px solid #3a1a00;
+    color: var(--accent-orange);
+    padding: 6px 8px;
+    font-size: 10px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+    animation: pulse 2s infinite;
+  }
+
+  .tech-readout {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 8px;
+    margin-bottom: 6px;
+    border-radius: 4px;
+    font-size: 9px;
+  }
+  .tech-readout .label {
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 8px;
+  }
+  .tech-readout .value {
+    color: var(--text-bright);
+    font-family: monospace;
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .tech-readout .sub {
+    color: var(--text-dim);
+    font-size: 8px;
+    margin-top: 2px;
+  }
+
+  .sys-health-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .sys-health-item {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 9px;
+  }
+  .sys-health-item .sys-name {
+    color: var(--text-dim);
+    font-size: 8px;
+    text-transform: uppercase;
+  }
+  .sys-health-item .sys-val {
+    color: var(--text-bright);
+    font-family: monospace;
+    margin-top: 2px;
+  }
+  .sys-health-item.ok { border-left: 2px solid var(--accent-green); }
+  .sys-health-item.warn { border-left: 2px solid var(--accent-orange); }
+  .sys-health-item.crit { border-left: 2px solid var(--accent-red); }
+
+  .planet-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 9px;
+  }
+  .planet-tag {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 12px;
+    color: var(--text-dim);
+  }
+  .planet-tag.reachable {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+  }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg-dark); }
+  ::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-blue); }
+
+  /* === TUTORIAL === */
+  .tutorial-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75); z-index: 2000;
+    display: none; align-items: center; justify-content: center;
+  }
+  .tutorial-overlay.active { display: flex; }
+  .tutorial-card {
+    background: var(--bg-panel); border: 1px solid var(--border-hover);
+    border-radius: 10px; padding: 24px; max-width: 460px; width: 90%;
+  }
+  .tutorial-card h2 { font-size: 16px; color: var(--text-bright); margin-bottom: 10px; border: none; padding: 0; letter-spacing: 1px; }
+  .tutorial-card p { font-size: 11px; color: var(--text-primary); line-height: 1.7; margin-bottom: 14px; }
+  .tutorial-card .step { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+  .tutorial-dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
+  .tutorial-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+  .tutorial-dot.active { background: var(--accent-blue); }
+  .tutorial-btns { display: flex; gap: 8px; }
+  .tutorial-btns .btn { margin-top: 0; width: auto; flex: 1; }
+
+  /* === PLANET POPUP === */
+  .planet-popup {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.95);
+    background: var(--bg-panel); border: 1px solid var(--border-hover);
+    border-radius: 10px; padding: 18px; width: 300px; z-index: 100;
+    opacity: 0; pointer-events: none; transition: all 0.3s ease;
+  }
+  .planet-popup.active { opacity: 1; pointer-events: all; transform: translate(-50%, -50%) scale(1); }
+  .planet-popup h3 { font-size: 13px; color: var(--text-bright); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .planet-popup .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .planet-popup .row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 10px; }
+  .planet-popup .row .lbl { color: var(--text-dim); }
+  .planet-popup .row .val { color: var(--text-bright); font-family: monospace; }
+  .planet-popup .moons { margin-top: 8px; font-size: 9px; color: var(--text-dim); }
+  .planet-popup .moons span { display: inline-block; background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 8px; margin: 2px; }
+  .planet-popup .cam-btn {
+    margin-top: 10px; background: rgba(74, 144, 226, 0.1); border: 1px solid rgba(74, 144, 226, 0.3);
+    color: var(--accent-blue); padding: 8px; border-radius: 5px; cursor: pointer; width: 100%;
+    font-size: 10px; font-weight: 600; font-family: inherit;
+  }
+  .planet-popup .cam-btn:hover { background: rgba(74, 144, 226, 0.2); }
+  .planet-popup .cam-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>◈ INTRUCIVE — Deep Space Mission Designer</h1>
+    <div class="status" id="missionStatus">DESIGN PHASE // BUDGET: $500M</div>
+  </div>
+
+  <div class="panel left-panel">
+    <h2>Probe Architecture</h2>
+    <input type="text" class="probe-name-input" id="probeName" placeholder="PROBE NAME" value="VOYAGER-7">
+    <div id="probeSlots"></div>
+
+    <div style="margin-top: 12px;">
+      <h2 style="font-size:9px;color:var(--accent-orange);">Engineering Readouts</h2>
+      <div class="stat-bar">
+        <label>Power</label>
+        <div class="bar"><div class="bar-fill power" id="powerBar" style="width: 0%"></div></div>
+        <div class="value" id="powerVal">0W</div>
+      </div>
+      <div class="stat-bar">
+        <label>Mass</label>
+        <div class="bar"><div class="bar-fill mass" id="massBar" style="width: 0%"></div></div>
+        <div class="value" id="massVal">0kg</div>
+      </div>
+      <div class="stat-bar">
+        <label>Cost</label>
+        <div class="bar"><div class="bar-fill cost" id="costBar" style="width: 0%"></div></div>
+        <div class="value" id="costVal">$0M</div>
+      </div>
+      <div class="stat-bar">
+        <label>Data</label>
+        <div class="bar"><div class="bar-fill data" id="dataBar" style="width: 0%"></div></div>
+        <div class="value" id="dataVal">0bps</div>
+      </div>
+      <div class="stat-bar">
+        <label>Thermal</label>
+        <div class="bar"><div class="bar-fill thermal" id="thermalBar" style="width: 0%"></div></div>
+        <div class="value" id="thermalVal">0K</div>
+      </div>
+      <div class="stat-bar">
+        <label>Fuel</label>
+        <div class="bar"><div class="bar-fill fuel" id="fuelBar" style="width: 0%"></div></div>
+        <div class="value" id="fuelVal">0%</div>
+      </div>
+      <div class="stat-bar">
+        <label>Health</label>
+        <div class="bar"><div class="bar-fill health" id="healthBar" style="width: 100%"></div></div>
+        <div class="value" id="healthVal">100%</div>
+      </div>
+    </div>
+
+    <div id="sysHealthGrid" class="sys-health-grid" style="display:none;"></div>
+
+    <div id="designButtons" style="margin-top:10px;">
+      <button class="btn" id="testBtn" onclick="runIntegrationTest()">Run I&T Tests</button>
+      <button class="btn launch" id="launchBtn" onclick="launchProbe()">Launch Probe</button>
+      <button class="btn" onclick="resetProbe()">Reset Design</button>
+    </div>
+    <div id="itResults" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="panel center-panel">
+    <canvas id="spaceCanvas"></canvas>
+  </div>
+
+  <div class="panel right-panel">
+    <h2>Component Bay</h2>
+    <div id="componentList"></div>
+    <div style="margin-top:12px;">
+      <h2>Science Objectives</h2>
+      <div id="scienceObjectives" style="color:var(--text-dim);font-size:10px;">Select a destination to see objectives.</div>
+    </div>
+    <div style="margin-top:12px;">
+      <h2>Destination Reachability</h2>
+      <div class="planet-legend" id="planetLegend"></div>
+    </div>
+  </div>
+
+  <div class="bottom-panel">
+    <div class="sub-panel">
+      <h2>Mission Timeline</h2>
+      <div id="missionTimeline"></div>
+      <div id="missionChoices" style="margin-top:8px;"></div>
+    </div>
+    <div class="sub-panel">
+      <h2>Telemetry Stream</h2>
+      <div class="light-delay-indicator" id="lightDelay" style="display:none;">
+        ⚡ LIGHT DELAY: <span id="delayValue">0</span> min | ROUND TRIP: <span id="roundTrip">0</span> min
+      </div>
+      <div style="font-size:9px;color:var(--text-dim);margin-bottom:4px;">
+        BUFFER: <span id="bufferVal">0</span> / <span id="bufferCap">0</span> MB
+        <div class="data-buffer-bar"><div class="data-buffer-fill" id="bufferBar" style="width:0%"></div></div>
+      </div>
+      <div id="telemetryStream"></div>
+    </div>
+    <div class="sub-panel">
+      <h2>Remote Diagnostics</h2>
+      <div id="debugPanel"></div>
+      <div id="cascadeWarnings"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle">Title</h3>
+    <p id="modalText">Text</p>
+    <div id="modalButtons"></div>
+  </div>
+</div>
+
+<script>
+// === GAME STATE ===
+const STATE = {
+  phase: 'DESIGN',
+  budget: 500,
+  probe: {
+    name: 'VOYAGER-7',
+    power: 0, powerCap: 500, powerGen: 0,
+    mass: 0, massCap: 2000,
+    cost: 0,
+    dataRate: 0,
+    thermal: 200, thermalCap: 400,
+    components: [],
+    health: 100,
+    distance: 0,
+    velocity: 0,
+    fuel: 0, fuelMax: 100,
+    dataBuffer: 0, bufferCap: 1000,
+    degradation: {},
+    testResults: []
+  },
+  selectedSlot: null,
+  mission: null,
+  anomalies: [],
+  telemetry: [],
+  lightDelay: 0,
+  time: 0,
+  score: 0,
+  scienceCompleted: [],
+  missionLog: []
+};
+
+// === COMPONENTS ===
+const COMPONENTS = [
+  {
+    id: 'rtg', name: 'RTG Power Core', type: 'power',
+    power: 300, mass: 150, cost: 80, data: 0, thermal: 80,
+    desc: 'Radioisotope thermoelectric generator. Reliable, heavy, degrades 0.5%/year.',
+    degradation: { power: 0.005 }
+  },
+  {
+    id: 'solar', name: 'Solar Array (Foldable)', type: 'power',
+    power: 200, mass: 40, cost: 30, data: 0, thermal: 10,
+    desc: 'Lightweight but degrades with distance from Sun. Useless past Jupiter.',
+    degradation: { power: 0.02 }
+  },
+  {
+    id: 'battery', name: 'Li-Ion Battery Bank', type: 'power',
+    power: 100, mass: 60, cost: 20, data: 0, thermal: 5,
+    desc: 'Stores excess power. Critical for eclipse seasons. Capacity fades 2%/year.',
+    degradation: { power: 0.02 }
+  },
+  {
+    id: 'radio', name: 'X-Band Transmitter', type: 'comms',
+    power: -50, mass: 25, cost: 45, data: 1000, thermal: 15,
+    desc: 'Standard deep space comms. Moderate bandwidth, reliable.',
+    degradation: { data: 0.01 }
+  },
+  {
+    id: 'laser', name: 'Laser Comm Array', type: 'comms',
+    power: -80, mass: 35, cost: 90, data: 10000, thermal: 25,
+    desc: 'High bandwidth but requires precise pointing. Useless if attitude fails.',
+    degradation: { data: 0.03 }
+  },
+  {
+    id: 'camera', name: 'Multi-Spectral Imager', type: 'science',
+    power: -30, mass: 20, cost: 55, data: 500, thermal: 10,
+    desc: 'Visible + infrared imaging. Workhorse science instrument.',
+    degradation: { data: 0.01 }
+  },
+  {
+    id: 'spectrometer', name: 'Mass Spectrometer', type: 'science',
+    power: -40, mass: 30, cost: 70, data: 200, thermal: 12,
+    desc: 'Analyzes atmospheric/surface composition. Needs sample inlet.',
+    degradation: { data: 0.01 }
+  },
+  {
+    id: 'magnetometer', name: 'Fluxgate Magnetometer', type: 'science',
+    power: -10, mass: 8, cost: 25, data: 50, thermal: 3,
+    desc: 'Measures magnetic fields. Must be mounted on boom away from spacecraft.',
+    degradation: { data: 0.005 }
+  },
+  {
+    id: 'radar', name: 'Synthetic Aperture Radar', type: 'science',
+    power: -100, mass: 45, cost: 85, data: 800, thermal: 30,
+    desc: 'Sees through clouds and darkness. Power hungry but invaluable.',
+    degradation: { data: 0.02 }
+  },
+  {
+    id: 'thruster', name: 'Ion Thruster', type: 'propulsion',
+    power: -60, mass: 35, cost: 60, data: 0, thermal: 20,
+    desc: 'Low thrust, high efficiency. Good for long cruises, bad for maneuvers.',
+    degradation: { fuelEff: 0.01 }
+  },
+  {
+    id: 'chemical', name: 'Bi-Propellant Engine', type: 'propulsion',
+    power: -5, mass: 80, cost: 40, data: 0, thermal: 50,
+    desc: 'High thrust for orbital insertion. Fuel is heavy and finite.',
+    degradation: { fuelEff: 0.005 }
+  },
+  {
+    id: 'radiator', name: 'Deployable Radiator', type: 'thermal',
+    power: 0, mass: 30, cost: 25, data: 0, thermal: -100,
+    desc: 'Dissipates waste heat. Essential if you have power-hungry instruments.',
+    degradation: { thermal: 0.01 }
+  },
+  {
+    id: 'heater', name: 'Radioisotope Heater', type: 'thermal',
+    power: 0, mass: 15, cost: 35, data: 0, thermal: -40,
+    desc: 'Keeps electronics warm in deep cold. Passive, reliable.',
+    degradation: { thermal: 0.005 }
+  },
+  {
+    id: 'cpu', name: 'Radiation-Hardened CPU', type: 'compute',
+    power: -25, mass: 10, cost: 50, data: 0, thermal: 18,
+    desc: 'Can handle single-event upsets. Essential beyond Earth magnetosphere.',
+    degradation: { power: 0.002 }
+  },
+  {
+    id: 'memory', name: 'High-Density Storage', type: 'compute',
+    power: -5, mass: 8, cost: 20, data: 0, thermal: 4,
+    desc: 'Stores data when comms are blocked. Buffer for high-rate instruments.',
+    degradation: { data: 0.01 }
+  },
+  {
+    id: 'startracker', name: 'Star Tracker', type: 'nav',
+    power: -8, mass: 5, cost: 30, data: 0, thermal: 3,
+    desc: 'Precision attitude determination. Required for laser comms and imaging.',
+    degradation: { power: 0.005 }
+  },
+  {
+    id: 'shield', name: 'Whipple Shield', type: 'protection',
+    power: 0, mass: 25, cost: 35, data: 0, thermal: 2,
+    desc: 'Micrometeoroid protection. Reduces dust/debris damage.',
+    degradation: { mass: 0.01 }
+  }
+];
+
+// === FULL SOLAR SYSTEM ===
+const DESTINATIONS = [
+  { 
+    name: 'Mercury Orbit', distance: 77, lightDelay: 4.3, 
+    hazards: ['heat', 'radiation'],
+    objectives: [
+      { id: 'merc_img', name: 'Surface Mapping', req: 'camera', reward: 120, desc: 'Map Mercury\'s cratered surface in high resolution' },
+      { id: 'merc_mag', name: 'Magnetic Field', req: 'magnetometer', reward: 150, desc: 'Characterize unexpectedly strong magnetic field' },
+      { id: 'merc_ice', name: 'Polar Ice Detection', req: 'radar', reward: 200, desc: 'Confirm water ice in permanently shadowed craters' }
+    ],
+    cruiseTime: 40, color: '#a0a0a0', bodyColor: '#8a8a8a', size: 6
+  },
+  { 
+    name: 'Venus Orbit', distance: 108, lightDelay: 6.0, 
+    hazards: ['heat', 'atmosphere'],
+    objectives: [
+      { id: 'venus_atm', name: 'Atmospheric Composition', req: 'spectrometer', reward: 180, desc: 'Measure sulfuric acid clouds and CO2 atmosphere' },
+      { id: 'venus_radar', name: 'Surface Mapping', req: 'radar', reward: 200, desc: 'Penetrate clouds to map volcanic surface' },
+      { id: 'venus_mag', name: 'Induced Magnetosphere', req: 'magnetometer', reward: 130, desc: 'Study solar wind interaction with ionosphere' }
+    ],
+    cruiseTime: 50, color: '#e6b800', bodyColor: '#d4a017', size: 9
+  },
+  { 
+    name: 'Lunar Polar Base', distance: 0.384, lightDelay: 1.3, 
+    hazards: ['cold', 'dust'],
+    objectives: [
+      { id: 'moon_img', name: 'Polar Illumination', req: 'camera', reward: 100, desc: 'Map lighting conditions at south pole' },
+      { id: 'moon_ice', name: 'Water Ice Survey', req: 'spectrometer', reward: 150, desc: 'Characterize lunar water ice deposits' },
+      { id: 'moon_mag', name: 'Crustal Magnetism', req: 'magnetometer', reward: 80, desc: 'Map remnant magnetic anomalies' }
+    ],
+    cruiseTime: 15, color: '#c0c0c0', bodyColor: '#b0b0b0', size: 8
+  },
+  { 
+    name: 'Mars Orbit', distance: 225, lightDelay: 12.5, 
+    hazards: ['dust', 'cold'],
+    objectives: [
+      { id: 'mars_img', name: 'Surface Imaging Campaign', req: 'camera', reward: 150, desc: 'Map surface features with multi-spectral imager' },
+      { id: 'mars_atm', name: 'Atmospheric Analysis', req: 'spectrometer', reward: 200, desc: 'Measure CO2 and trace gas composition' },
+      { id: 'mars_mag', name: 'Crustal Magnetism', req: 'magnetometer', reward: 100, desc: 'Map remnant magnetic fields in crust' }
+    ],
+    cruiseTime: 80, color: '#ff6b35', bodyColor: '#cc4422', size: 7
+  },
+  { 
+    name: 'Ceres Orbit', distance: 414, lightDelay: 23.0, 
+    hazards: ['cold', 'distance'],
+    objectives: [
+      { id: 'ceres_img', name: 'Bright Spot Analysis', req: 'camera', reward: 180, desc: 'Study Occator Crater bright deposits' },
+      { id: 'ceres_water', name: 'Subsurface Water', req: 'radar', reward: 250, desc: 'Detect subsurface ice and brines' },
+      { id: 'ceres_grav', name: 'Gravity Mapping', req: 'magnetometer', reward: 150, desc: 'Map internal structure via gravity' }
+    ],
+    cruiseTime: 90, color: '#b0b0b0', bodyColor: '#a0a0a0', size: 5
+  },
+  { 
+    name: 'Jupiter Orbit', distance: 778, lightDelay: 43.2, 
+    hazards: ['radiation', 'distance'],
+    objectives: [
+      { id: 'jup_img', name: 'Atmospheric Dynamics', req: 'camera', reward: 250, desc: 'Track Great Red Spot and storm systems' },
+      { id: 'jup_mag', name: 'Magnetosphere Mapping', req: 'magnetometer', reward: 300, desc: 'Characterize strongest planetary magnetic field' },
+      { id: 'jup_moons', name: 'Galilean Moon Survey', req: 'radar', reward: 350, desc: 'Subsurface ocean detection on Europa/Ganymede' }
+    ],
+    cruiseTime: 100, color: '#d4a574', bodyColor: '#c8956c', size: 18
+  },
+  { 
+    name: 'Europa Flyby', distance: 628, lightDelay: 34.8, 
+    hazards: ['radiation', 'cold'],
+    objectives: [
+      { id: 'eu_img', name: 'Ice Surface Mapping', req: 'camera', reward: 200, desc: 'High-res imaging of ice cracks and chaos terrain' },
+      { id: 'eu_radar', name: 'Subsurface Ocean Detection', req: 'radar', reward: 400, desc: 'Radar sounding to confirm subsurface ocean' },
+      { id: 'eu_mag', name: 'Induced Magnetometry', req: 'magnetometer', reward: 250, desc: 'Detect induced field from conductive ocean' }
+    ],
+    cruiseTime: 100, color: '#e0e0e0', bodyColor: '#d0d0e0', size: 5
+  },
+  { 
+    name: 'Saturn Orbit', distance: 1427, lightDelay: 79.2, 
+    hazards: ['cold', 'distance'],
+    objectives: [
+      { id: 'sat_rings', name: 'Ring Dynamics', req: 'camera', reward: 300, desc: 'Study shepherd moons and ring gaps' },
+      { id: 'sat_titan', name: 'Titan Atmosphere', req: 'spectrometer', reward: 350, desc: 'Analyze thick nitrogen-methane atmosphere' },
+      { id: 'sat_encel', name: 'Enceladus Plumes', req: 'camera', reward: 400, desc: 'Image cryovolcanic plumes and composition' }
+    ],
+    cruiseTime: 120, color: '#f0e68c', bodyColor: '#e0d080', size: 16
+  },
+  { 
+    name: 'Titan Landing', distance: 1400, lightDelay: 77.8, 
+    hazards: ['cold', 'atmosphere', 'distance'],
+    objectives: [
+      { id: 'titan_land', name: 'Surface Composition', req: 'spectrometer', reward: 500, desc: 'Analyze organic material on surface' },
+      { id: 'titan_radar', name: 'Methane Lake Mapping', req: 'radar', reward: 350, desc: 'Map liquid hydrocarbon lakes through haze' },
+      { id: 'titan_img', name: 'Haze-Penetration Imaging', req: 'camera', reward: 200, desc: 'Infrared imaging of surface through thick atmosphere' }
+    ],
+    cruiseTime: 120, color: '#cd853f', bodyColor: '#b07030', size: 6
+  },
+  { 
+    name: 'Uranus Orbit', distance: 2870, lightDelay: 159.4, 
+    hazards: ['cold', 'distance', 'darkness'],
+    objectives: [
+      { id: 'uranus_tilt', name: 'Extreme Axial Tilt', req: 'magnetometer', reward: 350, desc: 'Study 98° tilt and magnetic field offset' },
+      { id: 'uranus_rings', name: 'Ring System', req: 'camera', reward: 250, desc: 'Characterize dark, narrow ring system' },
+      { id: 'uranus_moons', name: 'Miranda Geology', req: 'radar', reward: 300, desc: 'Study extreme geological features' }
+    ],
+    cruiseTime: 140, color: '#40e0d0', bodyColor: '#30c0b0', size: 11
+  },
+  { 
+    name: 'Neptune Orbit', distance: 4497, lightDelay: 249.8, 
+    hazards: ['cold', 'distance', 'darkness'],
+    objectives: [
+      { id: 'neptune_storms', name: 'Dark Spot Dynamics', req: 'camera', reward: 300, desc: 'Track giant storm systems in blue atmosphere' },
+      { id: 'neptune_triton', name: 'Triton Cryovolcanism', req: 'spectrometer', reward: 400, desc: 'Study nitrogen geysers and retrograde orbit' },
+      { id: 'neptune_winds', name: 'Wind Speed Measurement', req: 'radar', reward: 250, desc: 'Measure fastest winds in solar system' }
+    ],
+    cruiseTime: 150, color: '#4169e1', bodyColor: '#3050c0', size: 11
+  },
+  { 
+    name: 'Pluto Encounter', distance: 5900, lightDelay: 328, 
+    hazards: ['cold', 'distance', 'power'],
+    objectives: [
+      { id: 'pluto_img', name: 'Geology Mapping', req: 'camera', reward: 300, desc: 'Map heart-shaped plain and mountain ranges' },
+      { id: 'pluto_atm', name: 'Atmospheric Escape', req: 'spectrometer', reward: 400, desc: 'Measure atmospheric escape rate during occultation' },
+      { id: 'pluto_ext', name: 'Kuiper Belt Extended Mission', req: 'rtg', reward: 600, desc: 'Survive to reach secondary KBO target' }
+    ],
+    cruiseTime: 150, color: '#d2b48c', bodyColor: '#c0a070', size: 4
+  },
+  {
+    name: 'Interstellar Precursor', distance: 15000, lightDelay: 850,
+    hazards: ['distance', 'power', 'cold', 'darkness'],
+    objectives: [
+      { id: 'inter_heliosphere', name: 'Heliosphere Boundary', req: 'magnetometer', reward: 800, desc: 'Characterize solar wind termination shock' },
+      { id: 'inter_particles', name: 'Cosmic Ray Spectrum', req: 'spectrometer', reward: 700, desc: 'Measure galactic cosmic ray composition' },
+      { id: 'inter_survive', name: '50-Year Survival', req: 'rtg', reward: 1000, desc: 'Maintain operations for 50+ years' }
+    ],
+    cruiseTime: 200, color: '#ff6b6b', bodyColor: '#ee5555', size: 3
+  }
+];
+
+// === INIT ===
+function init() {
+  renderProbeSlots();
+  renderComponentList();
+  renderMissionTimeline();
+  renderPlanetLegend();
+  initSpaceView();
+  showModal('PROBE — Mission Designer', 
+    'Design a deep-space probe within budget and mass constraints. ' +
+    'Run Integration & Test (I&T) to find design flaws BEFORE launch. ' +
+    'Launch to any destination in the solar system. Then debug failures from millions of kilometers away ' +
+    'with light-delayed telemetry.\n\n' +
+    'NEW: Full solar system. 12 destinations. 17 components. Cascading failures. ' +
+    'Data buffer management. Science objectives. Extended missions.\n\n' +
+    'Key insight: You cannot fix hardware after launch. Every design choice is permanent. ' +
+    'The right instrument at the wrong time is useless. The wrong thermal design kills everything.');
+}
+
+function renderPlanetLegend() {
+  const div = document.getElementById('planetLegend');
+  div.innerHTML = '';
+  DESTINATIONS.forEach(dest => {
+    const tag = document.createElement('div');
+    tag.className = 'planet-tag';
+    tag.textContent = dest.name.split(' ')[0];
+    tag.style.borderColor = dest.color;
+    tag.style.color = dest.color;
+    div.appendChild(tag);
+  });
+}
+
+function updatePlanetLegend() {
+  const div = document.getElementById('planetLegend');
+  div.innerHTML = '';
+
+  const viable = getViableDestinations();
+  const viableNames = viable.map(v => v.name);
+
+  DESTINATIONS.forEach(dest => {
+    const tag = document.createElement('div');
+    const isViable = viableNames.includes(dest.name);
+    tag.className = 'planet-tag' + (isViable ? ' reachable' : '');
+    tag.textContent = dest.name.split(' ')[0];
+    tag.style.borderColor = isViable ? dest.color : '#2a2a4e';
+    tag.style.color = isViable ? dest.color : '#4a5a6a';
+    div.appendChild(tag);
+  });
+}
+
+function getViableDestinations() {
+  return DESTINATIONS.filter(d => {
+    if (d.name === 'Lunar Polar Base') return true;
+    if (d.name === 'Mercury Orbit') return STATE.probe.components.some(c => c && c.id === 'radiator');
+    if (d.name === 'Venus Orbit') return STATE.probe.components.some(c => c && c.id === 'radiator');
+    if (d.name === 'Mars Orbit') return true;
+    if (d.name === 'Ceres Orbit') return STATE.probe.components.some(c => c && c.id === 'heater');
+    if (d.name === 'Jupiter Orbit') return STATE.probe.components.some(c => c && c.id === 'radiator') && STATE.probe.components.some(c => c && c.id === 'shield');
+    if (d.name === 'Europa Flyby') return STATE.probe.components.some(c => c && c.id === 'radiator');
+    if (d.name === 'Saturn Orbit') return STATE.probe.components.some(c => c && c.id === 'heater') && STATE.probe.components.some(c => c && c.id === 'rtg');
+    if (d.name === 'Titan Landing') return STATE.probe.components.some(c => c && c.id === 'heater') && STATE.probe.components.some(c => c && c.id === 'thruster');
+    if (d.name === 'Uranus Orbit') return STATE.probe.powerGen > 200 && STATE.probe.components.some(c => c && c.id === 'rtg') && STATE.probe.components.some(c => c && c.id === 'heater');
+    if (d.name === 'Neptune Orbit') return STATE.probe.powerGen > 250 && STATE.probe.components.some(c => c && c.id === 'rtg') && STATE.probe.components.some(c => c && c.id === 'heater');
+    if (d.name === 'Pluto Encounter') return STATE.probe.powerGen > 300 && STATE.probe.components.some(c => c && c.id === 'rtg');
+    if (d.name === 'Interstellar Precursor') return STATE.probe.powerGen > 400 && STATE.probe.components.some(c => c && c.id === 'rtg') && STATE.probe.components.some(c => c && c.id === 'memory') && STATE.probe.components.some(c => c && c.id === 'shield');
+    return false;
+  });
+}
+
+function renderProbeSlots() {
+  const slots = document.getElementById('probeSlots');
+  slots.innerHTML = '';
+  const slotTypes = ['power', 'power', 'comms', 'comms', 'science', 'science', 'science', 'propulsion', 'thermal', 'compute', 'nav', 'protection'];
+  slotTypes.forEach((type, i) => {
+    const comp = STATE.probe.components[i];
+    const div = document.createElement('div');
+    let extraClass = '';
+    if (comp) {
+      const deg = STATE.probe.degradation[comp.id] || 0;
+      if (deg > 0.3) extraClass = ' degraded';
+      if (deg > 0.7) extraClass = ' failed';
+    }
+    div.className = 'component-slot' + (comp ? ' occupied' : '') + 
+                    (STATE.selectedSlot === i ? ' selected' : '') + extraClass;
+
+    let inner = `<div class="slot-label">${type.toUpperCase()} ${i+1}</div>`;
+    inner += comp 
+      ? `<strong>${comp.name}</strong>`
+      : `[ EMPTY ]`;
+
+    if (comp) {
+      const deg = STATE.probe.degradation[comp.id] || 0;
+      if (deg > 0) {
+        inner += `<div class="degradation-indicator">DEGRADED: ${(deg*100).toFixed(0)}%</div>`;
+      }
+    }
+
+    div.innerHTML = inner;
+    div.onclick = () => selectSlot(i);
+    slots.appendChild(div);
+  });
+  updateStats();
+}
+
+function renderComponentList() {
+  const list = document.getElementById('componentList');
+  list.innerHTML = '';
+  COMPONENTS.forEach(comp => {
+    const div = document.createElement('div');
+    div.className = 'component-item';
+    div.innerHTML = `
+      <div class="name">${comp.name}</div>
+      <div class="stats">
+        <span class="stat-tag">${comp.power > 0 ? '+' : ''}${comp.power}W</span>
+        <span class="stat-tag">${comp.mass}kg</span>
+        <span class="stat-tag">$${comp.cost}M</span>
+        <span class="stat-tag">${comp.data}bps</span>
+      </div>
+    `;
+    div.onclick = () => installComponent(comp);
+    list.appendChild(div);
+  });
+}
+
+function selectSlot(index) {
+  if (STATE.phase !== 'DESIGN') return;
+  STATE.selectedSlot = index;
+  renderProbeSlots();
+}
+
+function installComponent(comp) {
+  if (STATE.phase !== 'DESIGN') return;
+  if (STATE.selectedSlot === null) {
+    showModal('No Slot Selected', 'Select a slot in the Probe Architecture panel first.');
+    return;
+  }
+
+  const newCost = STATE.probe.cost + comp.cost;
+  const newMass = STATE.probe.mass + comp.mass;
+
+  if (newCost > STATE.budget) {
+    showModal('Budget Exceeded', `This component costs $${comp.cost}M. You have $${STATE.budget - STATE.probe.cost}M remaining.`);
+    return;
+  }
+  if (newMass > STATE.probe.massCap) {
+    showModal('Mass Limit Exceeded', `This component weighs ${comp.mass}kg. You have ${STATE.probe.massCap - STATE.probe.mass}kg remaining.`);
+    return;
+  }
+
+  STATE.probe.components[STATE.selectedSlot] = comp;
+  STATE.probe.degradation[comp.id] = 0;
+  recalcProbe();
+  renderProbeSlots();
+  updateScienceObjectives();
+  updatePlanetLegend();
+}
+
+function recalcProbe() {
+  STATE.probe.power = 0;
+  STATE.probe.mass = 0;
+  STATE.probe.cost = 0;
+  STATE.probe.dataRate = 0;
+  STATE.probe.thermal = 200;
+  STATE.probe.fuel = 0;
+  STATE.probe.powerGen = 0;
+
+  STATE.probe.components.forEach(c => {
+    if (!c) return;
+    const deg = STATE.probe.degradation[c.id] || 0;
+    const eff = 1 - deg;
+
+    if (c.power > 0) {
+      STATE.probe.power += Math.floor(c.power * eff);
+      STATE.probe.powerGen += Math.floor(c.power * eff);
+    } else {
+      STATE.probe.power += c.power;
+    }
+    STATE.probe.mass += c.mass;
+    STATE.probe.cost += c.cost;
+    STATE.probe.dataRate += Math.floor(c.data * eff);
+    STATE.probe.thermal += c.thermal;
+
+    if (c.type === 'propulsion') {
+      STATE.probe.fuel += 50;
+    }
+  });
+
+  STATE.probe.bufferCap = 200;
+  STATE.probe.components.forEach(c => {
+    if (c && c.id === 'memory') STATE.probe.bufferCap += 800;
+  });
+
+  // Clamp values to prevent impossible states
+  STATE.probe.power = Math.max(-200, STATE.probe.power);
+  STATE.probe.thermal = Math.max(150, STATE.probe.thermal);
+  STATE.probe.health = Math.max(0, Math.min(100, STATE.probe.health));
+  STATE.probe.fuel = Math.max(0, Math.min(100, STATE.probe.fuel));
+}
+
+function updateStats() {
+  document.getElementById('powerVal').textContent = `${STATE.probe.power}W`;
+  document.getElementById('powerBar').style.width = `${Math.max(0, Math.min(100, (STATE.probe.power / STATE.probe.powerCap) * 100))}%`;
+
+  document.getElementById('massVal').textContent = `${STATE.probe.mass}kg`;
+  document.getElementById('massBar').style.width = `${(STATE.probe.mass / STATE.probe.massCap) * 100}%`;
+
+  document.getElementById('costVal').textContent = `$${STATE.probe.cost}M`;
+  document.getElementById('costBar').style.width = `${(STATE.probe.cost / STATE.budget) * 100}%`;
+
+  document.getElementById('dataVal').textContent = `${STATE.probe.dataRate}bps`;
+  document.getElementById('dataBar').style.width = `${Math.min(100, (STATE.probe.dataRate / 10000) * 100)}%`;
+
+  document.getElementById('thermalVal').textContent = `${STATE.probe.thermal}K`;
+  document.getElementById('thermalBar').style.width = `${Math.max(0, Math.min(100, ((STATE.probe.thermal - 200) / 200) * 100))}%`;
+
+  document.getElementById('fuelVal').textContent = `${STATE.probe.fuel}%`;
+  document.getElementById('fuelBar').style.width = `${STATE.probe.fuel}%`;
+
+  document.getElementById('healthVal').textContent = `${STATE.probe.health}%`;
+  document.getElementById('healthBar').style.width = `${STATE.probe.health}%`;
+
+  // Update system health grid
+  updateSysHealthGrid();
+
+  const status = document.getElementById('missionStatus');
+  if (STATE.phase === 'DESIGN') {
+    status.textContent = `DESIGN // ${document.getElementById('probeName').value} // $${STATE.budget - STATE.probe.cost}M LEFT`;
+  } else if (STATE.phase === 'LAUNCHED') {
+    status.innerHTML = `EN ROUTE // <span class="status-live">${STATE.mission.destination.name}</span> // ${STATE.mission.elapsed}%`;
+  } else if (STATE.phase === 'ARRIVAL') {
+    status.innerHTML = `ARRIVAL // <span class="status-live">${STATE.mission.destination.name}</span> // CHOOSE ORBIT`;
+  } else if (STATE.phase === 'EXTENDED') {
+    status.innerHTML = `EXTENDED // <span class="status-live">${STATE.mission.destination.name}</span> // SCIENCE: ${STATE.score}`;
+  } else if (STATE.phase === 'COMPLETE') {
+    status.innerHTML = `COMPLETE // FINAL SCORE: <span style="color:var(--accent-green)">${STATE.score}</span>`;
+  }
+}
+
+function updateSysHealthGrid() {
+  const grid = document.getElementById('sysHealthGrid');
+  if (STATE.phase === 'DESIGN') {
+    grid.style.display = 'none';
+    return;
+  }
+  grid.style.display = 'grid';
+
+  const systems = [
+    { name: 'Power', val: `${STATE.probe.power}W`, ok: STATE.probe.power > 0 },
+    { name: 'Comms', val: `${STATE.probe.dataRate}bps`, ok: STATE.probe.dataRate > 0 },
+    { name: 'Thermal', val: `${STATE.probe.thermal}K`, ok: STATE.probe.thermal < STATE.probe.thermalCap },
+    { name: 'Fuel', val: `${STATE.probe.fuel}%`, ok: STATE.probe.fuel > 10 },
+    { name: 'Buffer', val: `${STATE.probe.dataBuffer}MB`, ok: STATE.probe.dataBuffer < STATE.probe.bufferCap * 0.9 },
+    { name: 'Health', val: `${STATE.probe.health}%`, ok: STATE.probe.health > 30 }
+  ];
+
+  grid.innerHTML = '';
+  systems.forEach(sys => {
+    const div = document.createElement('div');
+    div.className = 'sys-health-item' + (sys.ok ? ' ok' : ' crit');
+    div.innerHTML = `
+      <div class="sys-name">${sys.name}</div>
+      <div class="sys-val">${sys.val}</div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// === INTEGRATION & TEST ===
+function runIntegrationTest() {
+  if (STATE.phase !== 'DESIGN') return;
+  if (STATE.probe.components.filter(c => c).length < 3) {
+    showModal('Incomplete Probe', 'Install at least 3 components before testing.');
+    return;
+  }
+
+  const results = [];
+  const panel = document.getElementById('itResults');
+  panel.innerHTML = '';
+
+  // Test 1: Power balance
+  if (STATE.probe.power < 0) {
+    results.push({ test: 'Power Balance', result: 'FAIL', msg: `Power deficit: ${STATE.probe.power}W. Add power generation.` });
+  } else if (STATE.probe.power < 50) {
+    results.push({ test: 'Power Balance', result: 'WARN', msg: `Power margin only ${STATE.probe.power}W. Degradation may cause failures.` });
+  } else {
+    results.push({ test: 'Power Balance', result: 'PASS', msg: `Healthy margin: ${STATE.probe.power}W.` });
+  }
+
+  // Test 2: Thermal
+  if (STATE.probe.thermal > STATE.probe.thermalCap) {
+    results.push({ test: 'Thermal Analysis', result: 'FAIL', msg: `Thermal load ${STATE.probe.thermal}K exceeds limit ${STATE.probe.thermalCap}K.` });
+  } else if (STATE.probe.thermal > 350) {
+    results.push({ test: 'Thermal Analysis', result: 'WARN', msg: `Thermal load ${STATE.probe.thermal}K. Margin is thin.` });
+  } else {
+    results.push({ test: 'Thermal Analysis', result: 'PASS', msg: `Thermal load ${STATE.probe.thermal}K within limits.` });
+  }
+
+  // Test 3: Comms check
+  const hasComms = STATE.probe.components.some(c => c && c.type === 'comms');
+  if (!hasComms) {
+    results.push({ test: 'Communications', result: 'FAIL', msg: 'No comms system installed. You will be deaf and mute.' });
+  } else {
+    const comms = STATE.probe.components.find(c => c && c.type === 'comms');
+    results.push({ test: 'Communications', result: 'PASS', msg: `${comms.name} installed. ${STATE.probe.dataRate}bps downlink.` });
+  }
+
+  // Test 4: Science capability
+  const hasScience = STATE.probe.components.some(c => c && c.type === 'science');
+  if (!hasScience) {
+    results.push({ test: 'Science Payload', result: 'WARN', msg: 'No science instruments. Mission will return no data.' });
+  } else {
+    results.push({ test: 'Science Payload', result: 'PASS', msg: 'Science instruments detected.' });
+  }
+
+  // Test 5: Propulsion check
+  const hasProp = STATE.probe.components.some(c => c && c.type === 'propulsion');
+  if (!hasProp) {
+    results.push({ test: 'Propulsion', result: 'WARN', msg: 'No propulsion. You cannot maneuver or enter orbit.' });
+  } else {
+    results.push({ test: 'Propulsion', result: 'PASS', msg: 'Propulsion system nominal.' });
+  }
+
+  // Test 6: Deep space readiness
+  const hasRTG = STATE.probe.components.some(c => c && c.id === 'rtg');
+  const hasSolar = STATE.probe.components.some(c => c && c.id === 'solar');
+  if (hasSolar && !hasRTG) {
+    results.push({ test: 'Deep Space Readiness', result: 'WARN', msg: 'Solar-only power. Useless beyond Jupiter. Consider RTG for outer planets.' });
+  } else if (!hasRTG && !hasSolar) {
+    results.push({ test: 'Deep Space Readiness', result: 'FAIL', msg: 'No power generation. Probe will die immediately.' });
+  } else {
+    results.push({ test: 'Deep Space Readiness', result: 'PASS', msg: 'Power system suitable for deep space.' });
+  }
+
+  // Test 7: Navigation
+  const hasNav = STATE.probe.components.some(c => c && c.id === 'startracker');
+  const hasLaser = STATE.probe.components.some(c => c && c.id === 'laser');
+  if (hasLaser && !hasNav) {
+    results.push({ test: 'Pointing Accuracy', result: 'WARN', msg: 'Laser comms without star tracker. Pointing accuracy may be insufficient.' });
+  } else if (hasNav) {
+    results.push({ test: 'Pointing Accuracy', result: 'PASS', msg: 'Star tracker installed. Precision pointing available.' });
+  }
+
+  // Test 8: Micrometeoroid protection
+  const hasShield = STATE.probe.components.some(c => c && c.id === 'shield');
+  if (!hasShield) {
+    results.push({ test: 'Impact Protection', result: 'WARN', msg: 'No Whipple shield. Vulnerable to dust and debris impacts.' });
+  } else {
+    results.push({ test: 'Impact Protection', result: 'PASS', msg: 'Whipple shield installed. Micrometeoroid protection active.' });
+  }
+
+  STATE.probe.testResults = results;
+
+  results.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'it-test-result ' + r.result.toLowerCase();
+    div.textContent = `[${r.result}] ${r.test}: ${r.msg}`;
+    panel.appendChild(div);
+  });
+
+  addTelemetry(`I&T COMPLETE: ${results.filter(r => r.result === 'PASS').length}/${results.length} tests passed.`);
+}
+
+function updateScienceObjectives() {
+  const div = document.getElementById('scienceObjectives');
+  if (!STATE.mission) {
+    div.innerHTML = '<span style="color:var(--text-dim);">Launch to see objectives.</span>';
+    return;
+  }
+
+  div.innerHTML = '';
+  STATE.mission.destination.objectives.forEach(obj => {
+    const hasReq = STATE.probe.components.some(c => c && c.id === obj.req);
+    const complete = STATE.scienceCompleted.includes(obj.id);
+
+    const el = document.createElement('div');
+    el.className = 'science-objective' + (complete ? ' complete' : '');
+    el.innerHTML = `
+      <div class="obj-name">${complete ? '✓ ' : hasReq ? '○ ' : '✗ '}${obj.name}</div>
+      <div style="color:var(--text-dim);font-size:9px;">${obj.desc}</div>
+      <div class="obj-reward">${complete ? 'COMPLETED' : hasReq ? 'READY' : 'MISSING: ' + obj.req} | ${obj.reward} pts</div>
+    `;
+    div.appendChild(el);
+  });
+}
+
+// === LAUNCH ===
+function launchProbe() {
+  if (STATE.probe.components.filter(c => c).length < 3) {
+    showModal('Incomplete Probe', 'Install at least 3 components before launch.');
+    return;
+  }
+  if (STATE.probe.power <= 0) {
+    showModal('Power Deficit', 'Your probe consumes more power than it generates. Add power systems.');
+    return;
+  }
+  if (STATE.probe.thermal > STATE.probe.thermalCap) {
+    showModal('Thermal Overload', 'Your probe will overheat. Add radiators or reduce power-hungry components.');
+    return;
+  }
+
+  STATE.probe.name = document.getElementById('probeName').value || 'VOYAGER-7';
+
+  const viable = getViableDestinations();
+
+  if (viable.length === 0) {
+    showModal('No Viable Destination', 'Your probe cannot reach any destination. Try adding RTG, radiators, heaters, or shields.');
+    return;
+  }
+
+  const modal = document.getElementById('modal');
+  document.getElementById('modalTitle').textContent = 'Select Destination';
+  document.getElementById('modalText').textContent = 'Your probe design supports the following destinations. Choose wisely — you cannot change course after launch.';
+
+  const buttons = document.getElementById('modalButtons');
+  buttons.innerHTML = '';
+
+  viable.forEach(dest => {
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.style.margin = '4px 0';
+    btn.style.textAlign = 'left';
+    btn.innerHTML = `<strong style="color:${dest.color}">${dest.name}</strong><br><span style="color:var(--text-dim);font-size:9px">${dest.lightDelay} min light delay | ${dest.hazards.join(', ')}</span>`;
+    btn.onclick = () => {
+      closeModal();
+      confirmLaunch(dest);
+    };
+    buttons.appendChild(btn);
+  });
+
+  modal.classList.add('active');
+}
+
+function confirmLaunch(dest) {
+  STATE.phase = 'LAUNCHED';
+  document.getElementById('launchBtn').disabled = true;
+  document.getElementById('testBtn').disabled = true;
+
+  STATE.mission = {
+    destination: dest,
+    phase: 'cruise',
+    elapsed: 0,
+    scienceReturned: 0,
+    anomalies: [],
+    orbitInserted: false
+  };
+
+  STATE.lightDelay = dest.lightDelay;
+  document.getElementById('lightDelay').style.display = 'block';
+  document.getElementById('delayValue').textContent = STATE.lightDelay.toFixed(1);
+  document.getElementById('roundTrip').textContent = (STATE.lightDelay * 2).toFixed(1);
+
+  addTelemetry(`LAUNCH CONFIRMED. ${STATE.probe.name} bound for ${dest.name}.`, 'cmd');
+  addTelemetry(`Light delay: ${dest.lightDelay} min. Round-trip: ${(dest.lightDelay * 2).toFixed(1)} min.`, 'cmd');
+  addTelemetry(`Cruise duration: ${dest.cruiseTime} time units.`, 'cmd');
+
+  updateScienceObjectives();
+  startMissionSimulation();
+  renderMissionTimeline();
+}
+
+// === MISSION SIMULATION ===
+let simInterval = null;
+
+function startMissionSimulation() {
+  if (simInterval) clearInterval(simInterval);
+
+  simInterval = setInterval(() => {
+    if (STATE.phase !== 'LAUNCHED' && STATE.phase !== 'ARRIVAL' && STATE.phase !== 'EXTENDED') {
+      clearInterval(simInterval);
+      return;
+    }
+
+    STATE.time += 1;
+
+    if (STATE.phase === 'LAUNCHED') {
+      STATE.mission.elapsed += 1;
+
+      const currentDelay = STATE.lightDelay * (STATE.mission.elapsed / STATE.mission.destination.cruiseTime);
+      document.getElementById('delayValue').textContent = Math.min(STATE.lightDelay, currentDelay).toFixed(1);
+      document.getElementById('roundTrip').textContent = (Math.min(STATE.lightDelay, currentDelay) * 2).toFixed(1);
+
+      degradeComponents();
+      collectScienceData();
+
+      if (Math.random() < 0.04) {
+        generateAnomaly();
+      }
+
+      if (STATE.probe.health <= 0) {
+        endMission('Probe has suffered catastrophic failure. Mission lost.');
+        return;
+      }
+
+      if (STATE.mission.elapsed >= STATE.mission.destination.cruiseTime) {
+        arriveAtDestination();
+      }
+    } else if (STATE.phase === 'EXTENDED') {
+      STATE.mission.elapsed += 1;
+      degradeComponents();
+      collectScienceData();
+
+      if (Math.random() < 0.03) generateAnomaly();
+
+      if (STATE.mission.elapsed >= STATE.mission.destination.cruiseTime + 50) {
+        endMission('Extended mission complete. Probe continues into deep space.');
+      }
+    }
+
+    updateStats();
+    updateSpaceView();
+
+  }, 800);
+}
+
+function degradeComponents() {
+  STATE.probe.components.forEach((c, i) => {
+    if (!c || !c.degradation) return;
+
+    const deg = STATE.probe.degradation[c.id] || 0;
+    const radiationFactor = STATE.mission.destination.hazards.includes('radiation') ? 2.5 : 1;
+    const heatFactor = STATE.mission.destination.hazards.includes('heat') ? 1.5 : 1;
+    const newDeg = deg + 0.0008 * radiationFactor * heatFactor;
+    STATE.probe.degradation[c.id] = Math.min(0.85, newDeg);
+
+    if (newDeg > 0.7 && Math.random() < 0.03) {
+      addTelemetry(`CRITICAL: ${c.name} has suffered major degradation!`, 'crit');
+      STATE.probe.health -= 15;
+    }
+  });
+
+  recalcProbe();
+  renderProbeSlots();
+}
+
+function collectScienceData() {
+  if (STATE.probe.power <= 0) return;
+  if (STATE.probe.health <= 0) return;
+
+  let dataCollected = 0;
+  STATE.probe.components.forEach(c => {
+    if (!c || c.type !== 'science') return;
+    const deg = 1 - (STATE.probe.degradation[c.id] || 0);
+    dataCollected += Math.floor(c.data * deg * 0.1);
+  });
+
+  STATE.probe.dataBuffer += dataCollected;
+
+  if (STATE.probe.dataBuffer > STATE.probe.bufferCap) {
+    const lost = STATE.probe.dataBuffer - STATE.probe.bufferCap;
+    STATE.probe.dataBuffer = STATE.probe.bufferCap;
+    if (Math.random() < 0.3) {
+      addTelemetry(`BUFFER OVERFLOW: ${lost}MB science data LOST!`, 'crit');
+    }
+  }
+
+  const hasComms = STATE.probe.components.some(c => c && c.type === 'comms' && (STATE.probe.degradation[c.id] || 0) < 0.8);
+  if (hasComms && STATE.probe.power > 0) {
+    const downlinkRate = Math.floor(STATE.probe.dataRate * 0.1);
+    const actualDownlink = Math.min(downlinkRate, STATE.probe.dataBuffer);
+    STATE.probe.dataBuffer -= actualDownlink;
+    STATE.mission.scienceReturned += actualDownlink;
+
+    checkScienceObjectives();
+  }
+
+  document.getElementById('bufferVal').textContent = STATE.probe.dataBuffer;
+  document.getElementById('bufferCap').textContent = STATE.probe.bufferCap;
+  const bufPct = (STATE.probe.dataBuffer / STATE.probe.bufferCap) * 100;
+  document.getElementById('bufferBar').style.width = `${bufPct}%`;
+  document.getElementById('bufferBar').className = 'data-buffer-fill' + (bufPct > 90 ? ' critical' : bufPct > 70 ? ' warning' : '');
+}
+
+function checkScienceObjectives() {
+  if (!STATE.mission) return;
+
+  STATE.mission.destination.objectives.forEach(obj => {
+    if (STATE.scienceCompleted.includes(obj.id)) return;
+
+    const hasReq = STATE.probe.components.some(c => c && c.id === obj.req);
+    if (!hasReq) return;
+
+    const reqData = obj.reward * 2;
+    if (STATE.mission.scienceReturned >= reqData) {
+      let conditionsMet = true;
+      if (obj.id === 'pluto_ext' && !STATE.mission.orbitInserted) conditionsMet = false;
+      if (obj.id === 'inter_survive' && STATE.mission.elapsed < 150) conditionsMet = false;
+
+      if (conditionsMet) {
+        STATE.scienceCompleted.push(obj.id);
+        STATE.score += obj.reward;
+        addTelemetry(`SCIENCE OBJECTIVE COMPLETE: ${obj.name} (+${obj.reward} pts)`, 'science');
+        updateScienceObjectives();
+      }
+    }
+  });
+}
+
+function arriveAtDestination() {
+  STATE.phase = 'ARRIVAL';
+  addTelemetry(`ARRIVAL AT ${STATE.mission.destination.name.toUpperCase()}.`, 'science');
+  addTelemetry(`Primary mission complete. Science returned: ${STATE.mission.scienceReturned} MB.`, 'science');
+  addTelemetry(`Objectives completed: ${STATE.scienceCompleted.length}/${STATE.mission.destination.objectives.length}`, 'science');
+
+  const choicesDiv = document.getElementById('missionChoices');
+  choicesDiv.innerHTML = '';
+
+  const hasFuel = STATE.probe.fuel > 20;
+  const hasProp = STATE.probe.components.some(c => c && c.type === 'propulsion' && (STATE.probe.degradation[c.id] || 0) < 0.7);
+
+  if (hasFuel && hasProp) {
+    const orbitChoice = document.createElement('div');
+    orbitChoice.className = 'mission-choice';
+    orbitChoice.innerHTML = `
+      <div class="choice-title">ORBITAL INSERTION BURN</div>
+      <div class="choice-desc">Consume 20% fuel to enter orbit. Enables long-term observation and extended mission. Risk: insertion failure if propulsion degraded.</div>
+    `;
+    orbitChoice.onclick = () => performOrbitalInsertion();
+    choicesDiv.appendChild(orbitChoice);
+  }
+
+  const flybyChoice = document.createElement('div');
+  flybyChoice.className = 'mission-choice';
+  flybyChoice.innerHTML = `
+    <div class="choice-title">FLYBY CONTINUATION</div>
+    <div class="choice-desc">Continue past target. Limited science window. No extended mission possible. Lower risk.</div>
+  `;
+  flybyChoice.onclick = () => performFlyby();
+  choicesDiv.appendChild(flybyChoice);
+
+  if (STATE.probe.components.some(c => c && c.id === 'rtg') && STATE.probe.health > 50) {
+    const extChoice = document.createElement('div');
+    extChoice.className = 'mission-choice';
+    extChoice.innerHTML = `
+      <div class="choice-title">EXTENDED MISSION</div>
+      <div class="choice-desc">Continue operations for additional 50 time units. Target secondary objectives. High science potential but components continue degrading.</div>
+    `;
+    extChoice.onclick = () => startExtendedMission();
+    choicesDiv.appendChild(extChoice);
+  }
+
+  renderMissionTimeline();
+}
+
+function performOrbitalInsertion() {
+  STATE.probe.fuel -= 20;
+
+  const prop = STATE.probe.components.find(c => c && c.type === 'propulsion');
+  const deg = prop ? (STATE.probe.degradation[prop.id] || 0) : 0;
+
+  if (deg > 0.5 || Math.random() < 0.12) {
+    addTelemetry('ORBITAL INSERTION FAILED! Propulsion anomaly during burn.', 'crit');
+    addTelemetry('Probe entering uncontrolled trajectory. Mission compromised.', 'crit');
+    STATE.probe.health -= 40;
+    STATE.mission.orbitInserted = false;
+  } else {
+    addTelemetry('ORBITAL INSERTION SUCCESSFUL. Probe in stable orbit.', 'science');
+    STATE.mission.orbitInserted = true;
+    STATE.score += 100;
+  }
+
+  document.getElementById('missionChoices').innerHTML = '';
+  updateStats();
+
+  if (STATE.mission.orbitInserted && STATE.probe.components.some(c => c && c.id === 'rtg')) {
+    setTimeout(() => {
+      const choicesDiv = document.getElementById('missionChoices');
+      const extChoice = document.createElement('div');
+      extChoice.className = 'mission-choice';
+      extChoice.innerHTML = `
+        <div class="choice-title">BEGIN EXTENDED MISSION</div>
+        <div class="choice-desc">Continue orbital operations for 50 additional time units.</div>
+      `;
+      extChoice.onclick = () => startExtendedMission();
+      choicesDiv.appendChild(extChoice);
+    }, 1000);
+  }
+}
+
+function performFlyby() {
+  addTelemetry('FLYBY CONTINUATION. Probe leaving target sphere of influence.', 'cmd');
+  STATE.score += 50;
+  endMission('Flyby complete. Probe continues into deep space.');
+}
+
+function startExtendedMission() {
+  STATE.phase = 'EXTENDED';
+  addTelemetry('EXTENDED MISSION APPROVED. Additional science operations authorized.', 'science');
+  document.getElementById('missionChoices').innerHTML = '';
+  renderMissionTimeline();
+}
+
+function endMission(reason) {
+  STATE.phase = 'COMPLETE';
+  addTelemetry(`MISSION END: ${reason}`, 'cmd');
+  addTelemetry(`FINAL SCORE: ${STATE.score} | SCIENCE: ${STATE.mission.scienceReturned} MB | OBJECTIVES: ${STATE.scienceCompleted.length}`, 'science');
+
+  STATE.missionLog.push({
+    name: STATE.probe.name,
+    destination: STATE.mission.destination.name,
+    score: STATE.score,
+    science: STATE.mission.scienceReturned,
+    objectives: STATE.scienceCompleted.length,
+    health: STATE.probe.health
+  });
+
+  updateStats();
+  if (simInterval) clearInterval(simInterval);
+
+  setTimeout(() => {
+    showModal('Mission Complete', 
+      `${STATE.probe.name} — ${STATE.mission.destination.name}\n\n` +
+      `Final Score: ${STATE.score}\n` +
+      `Science Returned: ${STATE.mission.scienceReturned} MB\n` +
+      `Objectives Completed: ${STATE.scienceCompleted.length}/${STATE.mission.destination.objectives.length}\n` +
+      `Probe Health: ${STATE.probe.health}%\n\n` +
+      `${reason}`);
+  }, 1000);
+}
+
+// === ANOMALIES ===
+function generateAnomaly() {
+  if (!STATE.mission) return;
+
+  const hazards = STATE.mission.destination.hazards;
+  const hazard = hazards[Math.floor(Math.random() * hazards.length)];
+
+  const anomalies = {
+    'dust': {
+      title: 'DUST IMPACT DETECTED',
+      desc: 'Solar array output degraded by 15%. Power margin reduced.',
+      effect: () => { 
+        STATE.probe.power -= 30; 
+        addTelemetry('Solar array efficiency dropped. Dust accumulation on cells.', 'warn');
+      }
+    },
+    'eclipse': {
+      title: 'ECLIPSE SEASON',
+      desc: 'Solar occlusion for 45 minutes. Running on battery only.',
+      effect: () => { 
+        if (!STATE.probe.components.some(c => c && c.id === 'battery')) {
+          STATE.probe.health -= 25;
+          addTelemetry('CRITICAL: No battery backup during eclipse! Systems shutting down.', 'crit');
+        } else {
+          addTelemetry('Eclipse season. Running on battery. Monitor power.', 'warn');
+        }
+      }
+    },
+    'radiation': {
+      title: 'RADIATION EVENT',
+      desc: 'High-energy particles detected. Single-event upsets in memory.',
+      effect: () => {
+        if (!STATE.probe.components.some(c => c && c.id === 'cpu')) {
+          STATE.probe.health -= 35;
+          addTelemetry('CRITICAL: No radiation-hardened CPU! Memory corruption spreading.', 'crit');
+          if (STATE.probe.dataBuffer > 0) {
+            const lost = Math.floor(STATE.probe.dataBuffer * 0.3);
+            STATE.probe.dataBuffer -= lost;
+            addTelemetry(`CASCADE: ${lost}MB science data corrupted and lost!`, 'crit');
+          }
+        } else {
+          addTelemetry('Radiation event detected. Rad-hard CPU handling SEUs.', 'warn');
+        }
+      }
+    },
+    'cold': {
+      title: 'THERMAL WARNING',
+      desc: 'External temperature dropping. Electronics approaching minimum operating temp.',
+      effect: () => {
+        if (!STATE.probe.components.some(c => c && c.id === 'heater')) {
+          STATE.probe.thermal += 50;
+          STATE.probe.health -= 20;
+          addTelemetry('WARNING: No radioisotope heater. Thermal margin critical.', 'warn');
+          const battery = STATE.probe.components.find(c => c && c.id === 'battery');
+          if (battery) {
+            STATE.probe.degradation[battery.id] = Math.min(0.85, (STATE.probe.degradation[battery.id] || 0) + 0.08);
+            addTelemetry('CASCADE: Battery capacity reduced by cold. Degradation accelerated.', 'warn');
+          }
+        } else {
+          addTelemetry('Cold environment. Heaters maintaining operating temperature.', 'warn');
+        }
+      }
+    },
+    'heat': {
+      title: 'THERMAL OVERLOAD',
+      desc: 'Solar proximity causing excessive heating. Thermal systems stressed.',
+      effect: () => {
+        STATE.probe.thermal += 70;
+        addTelemetry('WARNING: Solar heating extreme. Thermal load increasing.', 'warn');
+        if (STATE.probe.thermal > STATE.probe.thermalCap) {
+          STATE.probe.health -= 25;
+          addTelemetry('CASCADE: Thermal overload! Electronics overheating.', 'crit');
+        }
+      }
+    },
+    'atmosphere': {
+      title: 'ATMOSPHERIC ENTRY',
+      desc: 'Descending through thick atmosphere. High thermal load on heat shield.',
+      effect: () => {
+        STATE.probe.thermal += 90;
+        addTelemetry('WARNING: Entry heating significant. Thermal systems stressed.', 'warn');
+        if (STATE.probe.thermal > STATE.probe.thermalCap) {
+          STATE.probe.health -= 25;
+          addTelemetry('CASCADE: Thermal overload! Electronics overheating.', 'crit');
+        }
+      }
+    },
+    'distance': {
+      title: 'SIGNAL DEGRADATION',
+      desc: 'Signal strength dropping with distance. Data rate reduced.',
+      effect: () => {
+        STATE.probe.dataRate = Math.floor(STATE.probe.dataRate * 0.65);
+        addTelemetry('Comms margin reduced. Consider high-gain antenna upgrade.', 'warn');
+        if (STATE.probe.dataRate < 100 && STATE.probe.dataBuffer > STATE.probe.bufferCap * 0.8) {
+          addTelemetry('CASCADE: Downlink rate insufficient. Buffer overflow risk!', 'warn');
+        }
+      }
+    },
+    'power': {
+      title: 'POWER MARGIN CRITICAL',
+      desc: 'RTG output degrading faster than predicted. Power budget tight.',
+      effect: () => {
+        STATE.probe.power -= 50;
+        addTelemetry('RTG degradation detected. Science instruments may need cycling.', 'warn');
+        if (STATE.probe.power < 0) {
+          addTelemetry('CASCADE: Power deficit! Entering safe mode.', 'crit');
+          STATE.probe.components.forEach((c, i) => {
+            if (c && c.type === 'science') {
+              addTelemetry(`Safe mode: ${c.name} powered off.`, 'warn');
+            }
+          });
+        }
+      }
+    },
+    'darkness': {
+      title: 'DEEP SPACE DARKNESS',
+      desc: 'Solar illumination negligible. Solar arrays producing minimal power.',
+      effect: () => {
+        if (STATE.probe.components.some(c => c && c.id === 'solar')) {
+          STATE.probe.power -= 120;
+          addTelemetry('WARNING: Solar arrays near useless at this distance. Running on battery/RTG.', 'warn');
+        }
+      }
+    }
+  };
+
+  const anomaly = anomalies[hazard];
+  if (!anomaly) return;
+
+  anomaly.effect();
+
+  const a = {
+    id: Date.now(),
+    title: anomaly.title,
+    desc: anomaly.desc,
+    hazard: hazard,
+    resolved: false
+  };
+
+  STATE.anomalies.push(a);
+  renderAnomalies();
+  addTelemetry(`ANOMALY: ${anomaly.title}`, 'warn');
+  renderCascadeWarnings();
+}
+
+function renderAnomalies() {
+  const panel = document.getElementById('debugPanel');
+  panel.innerHTML = '';
+
+  STATE.anomalies.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'anomaly';
+    div.innerHTML = `
+      <div class="title">${a.resolved ? '✓ ' : '⚠ '}${a.title}</div>
+      <div class="desc">${a.desc}</div>
+    `;
+    if (!a.resolved) {
+      div.onclick = () => showDebugOptions(a);
+    }
+    panel.appendChild(div);
+  });
+
+  if (STATE.anomalies.some(a => !a.resolved)) {
+    const cmdDiv = document.createElement('div');
+    cmdDiv.style.marginTop = '10px';
+    cmdDiv.innerHTML = '<div style="color:var(--text-dim);font-size:9px;margin-bottom:4px;">AVAILABLE COMMANDS:</div>';
+
+    const commands = [
+      { name: 'SYSTEM.REBOOT()', desc: 'Cycle power to all subsystems' },
+      { name: 'SAFE.MODE()', desc: 'Reduce power to essential systems only' },
+      { name: 'INSTRUMENT.CYCLE()', desc: 'Rotate active instruments to share power' },
+      { name: 'THERMAL.BYPASS()', desc: 'Reroute coolant loops' },
+      { name: 'ANTENNA.REPOINT()', desc: 'Recalibrate comms alignment' },
+      { name: 'BATTERY.BALANCE()', desc: 'Redistribute charge across banks' },
+      { name: 'SCIENCE.PRIORITIZE()', desc: 'Select highest-value data for downlink' },
+      { name: 'MEMORY.SCRUB()', desc: 'Run error correction on stored data' },
+      { name: 'FUEL.CONSERVE()', desc: 'Reduce propulsion system standby power' },
+      { name: 'ATTITUDE.RESET()', desc: 'Recalibrate star tracker and reaction wheels' }
+    ];
+
+    commands.forEach(cmd => {
+      const btn = document.createElement('div');
+      btn.className = 'debug-cmd';
+      btn.textContent = cmd.name;
+      btn.title = cmd.desc;
+      btn.onclick = () => executeDebug(cmd.name);
+      cmdDiv.appendChild(btn);
+    });
+
+    panel.appendChild(cmdDiv);
+  }
+}
+
+function renderCascadeWarnings() {
+  const div = document.getElementById('cascadeWarnings');
+  div.innerHTML = '';
+
+  const warnings = [];
+
+  if (STATE.probe.power < 0) warnings.push('POWER DEFICIT: Safe mode recommended');
+  if (STATE.probe.thermal > STATE.probe.thermalCap * 0.9) warnings.push('THERMAL CRITICAL: Component failure imminent');
+  if (STATE.probe.dataBuffer > STATE.probe.bufferCap * 0.9) warnings.push('BUFFER CRITICAL: Data loss imminent');
+  if (STATE.probe.health < 30) warnings.push('STRUCTURAL DAMAGE: Mission viability at risk');
+  if (STATE.probe.fuel < 10 && STATE.mission && STATE.mission.phase !== 'arrival') warnings.push('FUEL LOW: Maneuvering capability limited');
+  if (STATE.probe.components.some(c => c && STATE.probe.degradation[c.id] > 0.7)) warnings.push('COMPONENT FAILURE: Critical system degraded');
+
+  warnings.forEach(w => {
+    const el = document.createElement('div');
+    el.className = 'cascade-warning';
+    el.textContent = w;
+    div.appendChild(el);
+  });
+}
+
+function showDebugOptions(anomaly) {
+  showModal('Anomaly Detected', 
+    `${anomaly.title}\n\n${anomaly.desc}\n\n` +
+    `Light delay: ${STATE.lightDelay.toFixed(1)} minutes. ` +
+    `Any command you send will take ${(STATE.lightDelay * 2).toFixed(1)} minutes round-trip. ` +
+    `Choose your response carefully.`);
+}
+
+function executeDebug(cmd) {
+  addTelemetry(`CMD SENT: ${cmd} [ETA: ${STATE.lightDelay.toFixed(1)} min]`, 'cmd');
+
+  setTimeout(() => {
+    addTelemetry(`CMD ACK: ${cmd} executed.`, 'cmd');
+
+    if (cmd === 'SAFE.MODE()') {
+      STATE.probe.power += 60;
+      addTelemetry('Safe mode active. Non-essential systems offline.', 'warn');
+    } else if (cmd === 'THERMAL.BYPASS()') {
+      STATE.probe.thermal -= 50;
+      addTelemetry('Thermal load reduced. Coolant rerouted.', 'warn');
+    } else if (cmd === 'ANTENNA.REPOINT()') {
+      STATE.probe.dataRate = Math.floor(STATE.probe.dataRate * 1.4);
+      addTelemetry('Signal lock reacquired. Data rate improved.', 'science');
+    } else if (cmd === 'BATTERY.BALANCE()') {
+      STATE.probe.power += 20;
+      addTelemetry('Charge redistributed. Power margin restored.', 'warn');
+    } else if (cmd === 'SCIENCE.PRIORITIZE()') {
+      if (STATE.probe.dataBuffer > 0) {
+        const dumped = Math.floor(STATE.probe.dataBuffer * 0.3);
+        STATE.probe.dataBuffer -= dumped;
+        addTelemetry(`Prioritized high-value data. ${dumped}MB low-priority data discarded.`, 'science');
+      }
+    } else if (cmd === 'SYSTEM.REBOOT()') {
+      STATE.probe.health += 5;
+      addTelemetry('System reboot complete. Transient errors cleared.', 'warn');
+    } else if (cmd === 'INSTRUMENT.CYCLE()') {
+      STATE.probe.power += 30;
+      addTelemetry('Instruments cycled. Power load balanced.', 'warn');
+    } else if (cmd === 'MEMORY.SCRUB()') {
+      if (STATE.probe.dataBuffer > 0) {
+        const recovered = Math.floor(STATE.probe.dataBuffer * 0.05);
+        addTelemetry(`Memory scrub complete. ${recovered}MB data recovered from errors.`, 'science');
+      }
+    } else if (cmd === 'FUEL.CONSERVE()') {
+      STATE.probe.power += 10;
+      addTelemetry('Propulsion standby reduced. Fuel conservation mode active.', 'warn');
+    } else if (cmd === 'ATTITUDE.RESET()') {
+      STATE.probe.dataRate = Math.floor(STATE.probe.dataRate * 1.2);
+      addTelemetry('Attitude recalibrated. Pointing accuracy restored.', 'science');
+    }
+
+    const unresolved = STATE.anomalies.filter(a => !a.resolved);
+    if (unresolved.length > 0) {
+      unresolved[0].resolved = true;
+    }
+
+    recalcProbe();
+    renderAnomalies();
+    renderCascadeWarnings();
+    updateStats();
+  }, STATE.lightDelay * 100);
+}
+
+function addTelemetry(msg, type = '') {
+  const stream = document.getElementById('telemetryStream');
+  const line = document.createElement('div');
+  line.className = 'telemetry-line new' + (type ? ' ' + type : '');
+  const time = new Date().toISOString().substr(11, 8);
+  line.textContent = `[${time}] ${msg}`;
+  stream.insertBefore(line, stream.firstChild);
+
+  if (stream.children.length > 60) {
+    stream.removeChild(stream.lastChild);
+  }
+}
+
+function renderMissionTimeline() {
+  const timeline = document.getElementById('missionTimeline');
+  timeline.innerHTML = '';
+
+  const phases = [
+    { name: 'Design', id: 'design' },
+    { name: 'I&T', id: 'test' },
+    { name: 'Launch', id: 'launch' },
+    { name: 'Cruise', id: 'cruise' },
+    { name: 'Arrival', id: 'arrival' },
+    { name: 'Extended', id: 'extended' },
+    { name: 'Complete', id: 'complete' }
+  ];
+
+  phases.forEach((phase, i) => {
+    const div = document.createElement('div');
+    div.className = 'mission-phase';
+    div.textContent = phase.name;
+
+    if (STATE.phase === 'DESIGN') {
+      if (phase.id === 'design') div.classList.add('active');
+    } else if (STATE.phase === 'LAUNCHED') {
+      if (['design','test','launch'].includes(phase.id)) div.classList.add('complete');
+      if (phase.id === 'cruise') div.classList.add('active');
+    } else if (STATE.phase === 'ARRIVAL') {
+      if (['design','test','launch','cruise'].includes(phase.id)) div.classList.add('complete');
+      if (phase.id === 'arrival') div.classList.add('active');
+    } else if (STATE.phase === 'EXTENDED') {
+      if (['design','test','launch','cruise','arrival'].includes(phase.id)) div.classList.add('complete');
+      if (phase.id === 'extended') div.classList.add('active');
+    } else if (STATE.phase === 'COMPLETE') {
+      div.classList.add('complete');
+    }
+
+    timeline.appendChild(div);
+  });
+
+  if (STATE.score > 0) {
+    const scoreDiv = document.createElement('div');
+    scoreDiv.className = 'score-display';
+    scoreDiv.textContent = `SCORE: ${STATE.score}`;
+    timeline.appendChild(scoreDiv);
+  }
+}
+
+function resetProbe() {
+  if (simInterval) clearInterval(simInterval);
+  STATE.phase = 'DESIGN';
+  STATE.probe.components = [];
+  STATE.probe.health = 100;
+  STATE.probe.degradation = {};
+  STATE.probe.dataBuffer = 0;
+  STATE.mission = null;
+  STATE.anomalies = [];
+  STATE.time = 0;
+  STATE.score = 0;
+  STATE.scienceCompleted = [];
+  STATE.lightDelay = 0;
+  document.getElementById('launchBtn').disabled = false;
+  document.getElementById('testBtn').disabled = false;
+  document.getElementById('lightDelay').style.display = 'none';
+  document.getElementById('telemetryStream').innerHTML = '';
+  document.getElementById('debugPanel').innerHTML = '';
+  document.getElementById('cascadeWarnings').innerHTML = '';
+  document.getElementById('missionChoices').innerHTML = '';
+  document.getElementById('itResults').innerHTML = '';
+  document.getElementById('sysHealthGrid').style.display = 'none';
+  recalcProbe();
+  renderProbeSlots();
+  renderMissionTimeline();
+  updateScienceObjectives();
+  updatePlanetLegend();
+}
+
+// === SPACE VIEW ===
+let canvas, ctx, stars = [];
+
+function initSpaceView() {
+  canvas = document.getElementById('spaceCanvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  for (let i = 0; i < 300; i++) {
+    stars.push({
+      x: Math.random(),
+      y: Math.random(),
+      size: Math.random() * 1.5,
+      brightness: Math.random(),
+      twinkle: Math.random() * Math.PI * 2
+    });
+  }
+
+  animateSpace();
+}
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+}
+
+function updateSpaceView() {
+  // Triggered by simulation
+}
+
+function animateSpace() {
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const now = Date.now() / 1000;
+
+  ctx.fillStyle = '#020204';
+  ctx.fillRect(0, 0, w, h);
+
+  // Stars
+  stars.forEach(star => {
+    const twinkle = Math.sin(now + star.twinkle) * 0.3 + 0.7;
+    ctx.fillStyle = `rgba(220, 230, 255, ${star.brightness * twinkle * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(star.x * w, star.y * h, star.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Sun at left side (original position preserved)
+  const sunX = w * 0.08;
+  const sunY = h * 0.5;
+
+  // Sun glow
+  for (let r = 80; r > 0; r -= 8) {
+    ctx.fillStyle = `rgba(255, 200, 80, ${0.015 * (80-r)/80})`;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 12 + r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffeb3b';
+  ctx.shadowColor = '#ffaa00';
+  ctx.shadowBlur = 50;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Planet data with real orbital periods
+  const PLANETS = [
+    { name: 'Mercury', au: 0.39, period: 88, color: '#a8a8a8', size: 3, type: 'Terrestrial', moons: [] },
+    { name: 'Venus', au: 0.72, period: 225, color: '#e6c288', size: 5, type: 'Terrestrial', moons: [] },
+    { name: 'Earth', au: 1.0, period: 365.25, color: '#4a90d9', size: 5.5, type: 'Terrestrial', moons: ['Moon'] },
+    { name: 'Mars', au: 1.52, period: 687, color: '#c1440e', size: 4, type: 'Terrestrial', moons: ['Phobos', 'Deimos'] },
+    { name: 'Ceres', au: 2.77, period: 1682, color: '#b0b0b0', size: 2.5, type: 'Dwarf', moons: [] },
+    { name: 'Jupiter', au: 5.2, period: 4333, color: '#c8956c', size: 12, type: 'Gas Giant', moons: ['Io', 'Europa', 'Ganymede', 'Callisto'] },
+    { name: 'Saturn', au: 9.5, period: 10759, color: '#e0d080', size: 10, type: 'Gas Giant', moons: ['Titan', 'Enceladus'] },
+    { name: 'Uranus', au: 19.2, period: 30687, color: '#40e0d0', size: 7, type: 'Ice Giant', moons: ['Miranda'] },
+    { name: 'Neptune', au: 30.1, period: 60190, color: '#4169e1', size: 7, type: 'Ice Giant', moons: ['Triton'] },
+    { name: 'Pluto', au: 39.5, period: 90520, color: '#d2b48c', size: 2, type: 'Dwarf', moons: ['Charon'] }
+  ];
+
+  // Initialize angles on first run
+  if (!window.planetAngles) {
+    window.planetAngles = {};
+    PLANETS.forEach(p => { window.planetAngles[p.name] = Math.random() * Math.PI * 2; });
+  }
+
+  // Scale for visualization (log-based to fit all planets)
+  const SCALE = Math.min(w, h) * 0.38;
+
+  // Draw orbit lines
+  ctx.strokeStyle = 'rgba(100, 130, 180, 0.05)';
+  ctx.lineWidth = 1;
+  PLANETS.forEach(p => {
+    const r = Math.log(p.au + 0.5) * SCALE * 0.25;
+    ctx.beginPath();
+    ctx.ellipse(sunX, sunY, r, r * 0.35, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Asteroid belt (2.0 - 3.5 AU)
+  if (!window.asteroidBelt) {
+    window.asteroidBelt = [];
+    for (let i = 0; i < 120; i++) {
+      const au = 2.0 + Math.random() * 1.5;
+      const angle = Math.random() * Math.PI * 2;
+      window.asteroidBelt.push({ au, angle, size: Math.random() * 1 + 0.3 });
+    }
+  }
+  window.asteroidBelt.forEach(a => {
+    a.angle += 0.0003 / Math.sqrt(a.au);
+    const r = Math.log(a.au + 0.5) * SCALE * 0.25;
+    const x = sunX + Math.cos(a.angle) * r;
+    const y = sunY + Math.sin(a.angle) * r * 0.35;
+    ctx.fillStyle = 'rgba(160, 140, 120, 0.35)';
+    ctx.beginPath();
+    ctx.arc(x, y, a.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Kuiper belt (30 - 55 AU)
+  if (!window.kuiperBelt) {
+    window.kuiperBelt = [];
+    for (let i = 0; i < 80; i++) {
+      const au = 32 + Math.random() * 20;
+      const angle = Math.random() * Math.PI * 2;
+      window.kuiperBelt.push({ au, angle, size: Math.random() * 0.7 + 0.2 });
+    }
+  }
+  window.kuiperBelt.forEach(k => {
+    k.angle += 0.00005 / Math.sqrt(k.au);
+    const r = Math.log(k.au + 0.5) * SCALE * 0.25;
+    const x = sunX + Math.cos(k.angle) * r;
+    const y = sunY + Math.sin(k.angle) * r * 0.35;
+    ctx.fillStyle = 'rgba(130, 150, 170, 0.2)';
+    ctx.beginPath();
+    ctx.arc(x, y, k.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Draw planets with revolution
+  PLANETS.forEach(p => {
+    const speed = 0.0005 * (365.25 / p.period);
+    window.planetAngles[p.name] += speed;
+    const angle = window.planetAngles[p.name];
+    const r = Math.log(p.au + 0.5) * SCALE * 0.25;
+    const px = sunX + Math.cos(angle) * r;
+    const py = sunY + Math.sin(angle) * r * 0.35;
+
+    // Planet glow for giants
+    if (p.size > 8) {
+      ctx.fillStyle = p.color + '10';
+      ctx.beginPath();
+      ctx.arc(px, py, p.size + 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Planet body
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(px, py, p.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shadow (day/night)
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.arc(px, py, p.size, angle + Math.PI/2, angle + Math.PI * 1.5);
+    ctx.fill();
+
+    // Saturn's rings
+    if (p.name === 'Saturn') {
+      ctx.strokeStyle = 'rgba(220, 200, 140, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(px, py, p.size + 6, p.size * 0.3, angle, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(220, 200, 140, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(px, py, p.size + 10, p.size * 0.4, angle, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Moons
+    p.moons.forEach((moon, i) => {
+      const moonDist = p.size + 5 + i * 3;
+      const moonAngle = now * (0.4 + i * 0.15) + i * 1.3;
+      const mx = px + Math.cos(moonAngle) * moonDist;
+      const my = py + Math.sin(moonAngle) * moonDist * 0.5;
+      ctx.fillStyle = 'rgba(200, 200, 200, 0.5)';
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Label
+    ctx.fillStyle = 'rgba(200, 210, 230, 0.6)';
+    ctx.font = '9px monospace';
+    ctx.fillText(p.name, px + p.size + 4, py - p.size - 2);
+  });
+
+  // Store planet positions for click detection
+  window.planetPositions = PLANETS.map(p => {
+    const angle = window.planetAngles[p.name];
+    const r = Math.log(p.au + 0.5) * SCALE * 0.25;
+    return {
+      name: p.name,
+      x: sunX + Math.cos(angle) * r,
+      y: sunY + Math.sin(angle) * r * 0.35,
+      size: p.size,
+      color: p.color,
+      au: p.au,
+      period: p.period,
+      type: p.type,
+      moons: p.moons
+    };
+  });
+
+  // Probe rendering during LAUNCHED
+  if (STATE.phase === 'LAUNCHED' && STATE.mission) {
+    const progress = STATE.mission.elapsed / STATE.mission.destination.cruiseTime;
+    const destBody = PLANETS.find(p => STATE.mission.destination.name.includes(p.name));
+    if (destBody) {
+      const destAngle = window.planetAngles[destBody.name];
+      const destR = Math.log(destBody.au + 0.5) * SCALE * 0.25;
+      const earthAngle = window.planetAngles['Earth'];
+      const earthR = Math.log(1.5) * SCALE * 0.25;
+
+      const probeAngle = earthAngle + (destAngle - earthAngle) * Math.min(1, progress);
+      const probeR = earthR + (destR - earthR) * Math.min(1, progress);
+      const probeX = sunX + Math.cos(probeAngle) * probeR;
+      const probeY = sunY + Math.sin(probeAngle) * probeR * 0.35;
+
+      // Trajectory
+      ctx.strokeStyle = 'rgba(74, 144, 226, 0.2)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sunX + Math.cos(earthAngle) * earthR, sunY + Math.sin(earthAngle) * earthR * 0.35);
+      for (let i = 0; i <= Math.min(1, progress); i += 0.01) {
+        const a = earthAngle + (destAngle - earthAngle) * i;
+        const r = earthR + (destR - earthR) * i;
+        ctx.lineTo(sunX + Math.cos(a) * r, sunY + Math.sin(a) * r * 0.35);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw detailed probe sprite
+      drawProbeSprite(ctx, probeX, probeY, probeAngle, STATE.probe.health);
+
+      // Probe label
+      ctx.fillStyle = '#8ab4d0';
+      ctx.font = '9px monospace';
+      ctx.fillText(STATE.probe.name, probeX + 12, probeY - 10);
+
+      // Light delay ring
+      ctx.strokeStyle = 'rgba(255, 159, 67, 0.25)';
+      ctx.beginPath();
+      ctx.arc(probeX, probeY, 14 + Math.sin(now * 2) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Destination highlight
+      const dpx = sunX + Math.cos(destAngle) * destR;
+      const dpy = sunY + Math.sin(destAngle) * destR * 0.35;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(dpx, dpy, destBody.size + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  } else if (STATE.phase === 'ARRIVAL' || STATE.phase === 'EXTENDED') {
+    const destBody = PLANETS.find(p => STATE.mission.destination.name.includes(p.name));
+    if (destBody) {
+      const destAngle = window.planetAngles[destBody.name];
+      const destR = Math.log(destBody.au + 0.5) * SCALE * 0.25;
+      const dpx = sunX + Math.cos(destAngle) * destR;
+      const dpy = sunY + Math.sin(destAngle) * destR * 0.35;
+
+      const orbitR = destBody.size + 15;
+      const probeAngle = now * 0.25;
+      const probeX = dpx + Math.cos(probeAngle) * orbitR;
+      const probeY = dpy + Math.sin(probeAngle) * orbitR * 0.5;
+
+      drawProbeSprite(ctx, probeX, probeY, probeAngle, STATE.probe.health);
+
+      // Orbit ring
+      ctx.strokeStyle = 'rgba(74, 144, 226, 0.08)';
+      ctx.beginPath();
+      ctx.ellipse(dpx, dpy, orbitR, orbitR * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Destination glow
+      ctx.fillStyle = destBody.color;
+      ctx.shadowColor = destBody.color;
+      ctx.shadowBlur = 25;
+      ctx.beginPath();
+      ctx.arc(dpx, dpy, destBody.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#8ab4d0';
+      ctx.font = '10px monospace';
+      ctx.fillText(STATE.mission.destination.name, dpx - 40, dpy + destBody.size + 12);
+    }
+  }
+
+  requestAnimationFrame(animateSpace);
+}
+
+// Draw detailed probe sprite
+function drawProbeSprite(ctx, x, y, angle, health) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle + Math.PI/2);
+
+  const color = health > 60 ? '#6ab0ff' : health > 30 ? '#f39c12' : '#e74c3c';
+
+  // Main body (hexagonal)
+  ctx.fillStyle = '#1a1a2e';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const px = Math.cos(a) * 6;
+    const py = Math.sin(a) * 6;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Solar panels
+  const hasSolar = STATE.probe.components.some(c => c && c.id === 'solar');
+  if (hasSolar) {
+    ctx.fillStyle = '#0b3d91';
+    ctx.strokeStyle = '#4a90e2';
+    ctx.lineWidth = 0.8;
+    ctx.fillRect(-14, -2.5, 8, 5);
+    ctx.strokeRect(-14, -2.5, 8, 5);
+    ctx.fillRect(6, -2.5, 8, 5);
+    ctx.strokeRect(6, -2.5, 8, 5);
+  }
+
+  // High-gain dish
+  const hasDish = STATE.probe.components.some(c => c && (c.id === 'radio' || c.id === 'laser'));
+  if (hasDish) {
+    ctx.fillStyle = '#c0c0c0';
+    ctx.strokeStyle = '#a0a0a0';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.arc(0, -8, 4, 0, Math.PI, true);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // RTG glow
+  const hasRTG = STATE.probe.components.some(c => c && c.id === 'rtg');
+  if (hasRTG) {
+    ctx.fillStyle = 'rgba(255, 100, 50, 0.5)';
+    ctx.beginPath();
+    ctx.arc(0, 8, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ion thruster
+  const hasIon = STATE.probe.components.some(c => c && c.id === 'thruster');
+  if (hasIon && STATE.phase === 'LAUNCHED') {
+    ctx.fillStyle = 'rgba(0, 180, 255, 0.35)';
+    ctx.beginPath();
+    ctx.moveTo(-2, 7);
+    ctx.lineTo(0, 13 + Math.sin(Date.now() / 80) * 2);
+    ctx.lineTo(2, 7);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// === MODAL ===
+function showModal(title, text, buttons) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalText').textContent = text;
+  const btnDiv = document.getElementById('modalButtons');
+  btnDiv.innerHTML = '';
+  if (buttons && buttons.length > 0) {
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = 'close-btn';
+      btn.textContent = b.text;
+      btn.onclick = b.action;
+      btnDiv.appendChild(btn);
+    });
+  } else {
+    btnDiv.innerHTML = '<button class="close-btn" onclick="closeModal()">ACKNOWLEDGE</button>';
+  }
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
+// === START ===
+
+// === TUTORIAL SYSTEM ===
+const TUTORIAL_STEPS = [
+  { title: 'Probe Architecture', text: 'Select a system bay, then choose a component from the Component Bay. You now have 12 slots: 2x Power, 2x Comms, 3x Science, plus Propulsion, Thermal, Compute, Nav, and Protection.' },
+  { title: 'Component Bay', text: 'Browse available components on the right. Each shows power, mass, cost, and data rate. Hover for descriptions. Click to install into the selected bay.' },
+  { title: 'Engineering Readouts', text: 'Watch your power balance, thermal load, and mass budget. Power must be positive. Thermal must stay under the cap. Cost must not exceed $500M.' },
+  { title: 'Integration & Testing', text: 'Always run I&T before launch. It warns about power deficits, thermal overloads, missing comms, and deep-space readiness. Fix them now -- you cannot later.' },
+  { title: 'Solar System', text: 'Click any planet to see distance, light delay, orbital period, and moons. During cruise, use "Acquire Target" with your camera for bonus science. Watch planets orbit in real-time with asteroid and Kuiper belts.' },
+  { title: 'Launch & Operations', text: 'Launch sends your probe on its way. Anomalies are now rarer but far more dangerous. Use Remote Diagnostics commands -- but remember the light-delay round trip. Good luck, Flight Director.' }
+];
+let tutStep = 0;
+
+function initTutorial() {
+  const dots = document.getElementById('tutDots');
+  if (!dots) return;
+  dots.innerHTML = '';
+  TUTORIAL_STEPS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'tutorial-dot' + (i === 0 ? ' active' : '');
+    dots.appendChild(d);
+  });
+}
+
+function startTutorial() {
+  tutStep = 0;
+  updateTutorial();
+  const overlay = document.getElementById('tutorialOverlay');
+  if (overlay) overlay.classList.add('active');
+}
+
+function updateTutorial() {
+  const s = TUTORIAL_STEPS[tutStep];
+  document.getElementById('tutStep').textContent = 'Step ' + (tutStep + 1) + ' of ' + TUTORIAL_STEPS.length;
+  document.getElementById('tutTitle').textContent = s.title;
+  document.getElementById('tutText').textContent = s.text;
+  document.querySelectorAll('.tutorial-dot').forEach((d, i) => d.classList.toggle('active', i === tutStep));
+}
+
+function nextTutorial() {
+  if (tutStep < TUTORIAL_STEPS.length - 1) { tutStep++; updateTutorial(); }
+  else { document.getElementById('tutorialOverlay').classList.remove('active'); }
+}
+function prevTutorial() {
+  if (tutStep > 0) { tutStep--; updateTutorial(); }
+}
+
+// === PLANET POPUP ===
+let popupTarget = null;
+
+function showPlanetPopup(planet, px, py) {
+  popupTarget = planet;
+  const popup = document.getElementById('planetPopup');
+  if (!popup) return;
+  document.getElementById('popupName').textContent = planet.name;
+  document.getElementById('popupDot').style.background = planet.color;
+  document.getElementById('popupDist').textContent = planet.au + ' AU';
+  document.getElementById('popupPeriod').textContent = planet.period + ' days';
+  document.getElementById('popupType').textContent = planet.type;
+
+  const moonsDiv = document.getElementById('popupMoons');
+  moonsDiv.innerHTML = planet.moons.length > 0 ? 'Moons: ' + planet.moons.map(m => '<span>' + m + '</span>').join('') : 'No known moons';
+
+  let probeDist = 'N/A';
+  if (STATE.phase === 'LAUNCHED' && STATE.mission) {
+    const dest = window.planetPositions ? window.planetPositions.find(p => STATE.mission.destination.name.includes(p.name)) : null;
+    if (dest) probeDist = Math.abs(planet.au - dest.au).toFixed(2) + ' AU';
+  } else if (STATE.phase === 'ARRIVAL' || STATE.phase === 'EXTENDED') {
+    probeDist = '0.00 AU (in orbit)';
+  }
+  document.getElementById('popupProbeDist').textContent = probeDist;
+
+  let light = 'N/A';
+  if (STATE.phase !== 'DESIGN' && STATE.mission) {
+    const dest = window.planetPositions ? window.planetPositions.find(p => STATE.mission.destination.name.includes(p.name)) : null;
+    if (dest) light = (Math.abs(planet.au - dest.au) * 8.3).toFixed(1) + ' min';
+  }
+  document.getElementById('popupLight').textContent = light;
+
+  const camBtn = document.getElementById('camBtn');
+  if (STATE.phase === 'LAUNCHED' && STATE.probe.components.some(c => c && c.id === 'camera')) {
+    camBtn.disabled = false;
+    camBtn.textContent = 'ACQUIRE TARGET';
+  } else {
+    camBtn.disabled = true;
+    camBtn.textContent = STATE.phase === 'DESIGN' ? 'Launch to enable' : 'No camera installed';
+  }
+
+  popup.classList.add('active');
+}
+
+function acquireTarget() {
+  if (!popupTarget || STATE.phase !== 'LAUNCHED') return;
+  addTelemetry('TARGET ACQUIRED: ' + popupTarget.name + '. Camera locked.', 'science');
+  document.getElementById('planetPopup').classList.remove('active');
+}
+
+// === CANVAS CLICK HANDLER ===
+function handleCanvasClick(e) {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  if (!window.planetPositions) return;
+
+  for (const p of window.planetPositions) {
+    if (Math.hypot(mx - p.x, my - p.y) < Math.max(p.size + 4, 10)) {
+      showPlanetPopup(p, p.x, p.y);
+      return;
+    }
+  }
+  document.getElementById('planetPopup').classList.remove('active');
+}
+
+// === CAMERA TARGET BONUS ===
+// Hook into collectScienceData by wrapping it
+const _origCollect = collectScienceData;
+collectScienceData = function() {
+  if (STATE.probe.power <= 0 || STATE.probe.health <= 0) return;
+
+  let dataCollected = 0;
+  STATE.probe.components.forEach(c => {
+    if (!c || c.type !== 'science') return;
+    const deg = 1 - (STATE.probe.degradation[c.id] || 0);
+    dataCollected += Math.floor(c.data * deg * 0.1);
+  });
+
+  // Camera target bonus
+  if (popupTarget && STATE.probe.components.some(c => c && c.id === 'camera')) {
+    dataCollected += 120;
+    if (Math.random() < 0.08) {
+      addTelemetry('IMAGING: High-resolution capture of ' + popupTarget.name + ' completed.', 'science');
+    }
+  }
+
+  STATE.probe.dataBuffer += dataCollected;
+  if (STATE.probe.dataBuffer > STATE.probe.bufferCap) {
+    const lost = STATE.probe.dataBuffer - STATE.probe.bufferCap;
+    STATE.probe.dataBuffer = STATE.probe.bufferCap;
+    if (Math.random() < 0.3) {
+      addTelemetry('BUFFER OVERFLOW: ' + lost + 'MB science data LOST!', 'crit');
+    }
+  }
+
+  const hasComms = STATE.probe.components.some(c => c && c.type === 'comms' && (STATE.probe.degradation[c.id] || 0) < 0.8);
+  if (hasComms && STATE.probe.power > 0) {
+    const downlinkRate = Math.floor(STATE.probe.dataRate * 0.1);
+    const actualDownlink = Math.min(downlinkRate, STATE.probe.dataBuffer);
+    STATE.probe.dataBuffer -= actualDownlink;
+    STATE.mission.scienceReturned += actualDownlink;
+    checkScienceObjectives();
+  }
+
+  document.getElementById('bufferVal').textContent = STATE.probe.dataBuffer;
+  document.getElementById('bufferCap').textContent = STATE.probe.bufferCap;
+  const bufPct = (STATE.probe.dataBuffer / STATE.probe.bufferCap) * 100;
+  document.getElementById('bufferBar').style.width = bufPct + '%';
+  document.getElementById('bufferBar').className = 'data-buffer-fill' + (bufPct > 90 ? ' critical' : bufPct > 70 ? ' warning' : '');
+};
+
+// === MODIFIED INIT ===
+const _origInit = init;
+init = function() {
+  _origInit();
+  initTutorial();
+  canvas.addEventListener('click', handleCanvasClick);
+  setTimeout(() => {
+    showModal('INTRUCIVE -- Mission Control', 
+      'Design a deep-space probe within budget and mass constraints.\n\n' +
+      'Run Integration & Test (I&T) to find design flaws BEFORE launch.\n' +
+      'Launch to any destination in the solar system. Then debug failures from millions of kilometers away.\n\n' +
+      'Full solar system with orbital mechanics, asteroid belt, Kuiper belt\n' +
+      '12 destinations, 17 components, famous moons\n' +
+      'Click planets for relative data and imaging\n' +
+      'Rarer but more dangerous failures\n\n' +
+      'Key insight: You cannot fix hardware after launch. Every design choice is permanent.',
+      [{ text: 'Start Tutorial', action: startTutorial }, { text: 'Skip', action: closeModal }]);
+  }, 300);
+};
+
+window.onload = init;
+</script>
+
+<!-- TUTORIAL -->
+<div class="tutorial-overlay" id="tutorialOverlay">
+  <div class="tutorial-card">
+    <div class="step" id="tutStep">Step 1 of 6</div>
+    <h2 id="tutTitle">Welcome to INTRUCIVE</h2>
+    <p id="tutText">Design, launch, and operate deep space missions. You cannot fix hardware after launch.</p>
+    <div class="tutorial-btns">
+      <button class="btn" onclick="prevTutorial()">Back</button>
+      <button class="btn launch" onclick="nextTutorial()">Next</button>
+    </div>
+    <div class="tutorial-dots" id="tutDots"></div>
+  </div>
+</div>
+
+<!-- PLANET POPUP -->
+<div class="planet-popup" id="planetPopup">
+  <h3><span class="dot" id="popupDot"></span> <span id="popupName">Planet</span></h3>
+  <div class="row"><span class="lbl">Distance from Sun</span><span class="val" id="popupDist">0 AU</span></div>
+  <div class="row"><span class="lbl">Probe Distance</span><span class="val" id="popupProbeDist">0 AU</span></div>
+  <div class="row"><span class="lbl">Light Delay</span><span class="val" id="popupLight">0 min</span></div>
+  <div class="row"><span class="lbl">Orbital Period</span><span class="val" id="popupPeriod">0 days</span></div>
+  <div class="row"><span class="lbl">Type</span><span class="val" id="popupType">Terrestrial</span></div>
+  <div class="moons" id="popupMoons"></div>
+  <button class="cam-btn" id="camBtn" onclick="acquireTarget()">📷 ACQUIRE TARGET</button>
+</div>
+
+</body>
+</html>
