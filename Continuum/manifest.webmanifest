@@ -1,0 +1,10 @@
+{
+  "name": "Continuum Manuscript",
+  "short_name": "Manuscript",
+  "description": "A local-first writing instrument.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}
