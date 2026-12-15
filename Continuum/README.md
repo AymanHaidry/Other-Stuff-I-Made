@@ -1,4 +1,6 @@
-# Continuum — Manuscript (V2)
+# Skeyedier North — Manuscript
+
+The word-processing application in Skeyedier North. This source directory retains its historical name, `Continuum/`, to avoid breaking the existing Vercel project root configuration.
 
 A local-first writing application, built as the first application in the Continuum office suite.
 
