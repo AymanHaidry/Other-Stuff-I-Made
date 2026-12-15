@@ -1,43 +1,65 @@
 # Skeyedier North — Roadmap
 
-## Current state
+## Repository and deployment state
 
-### Gateway
+- North is organised as a monorepo under `apps/`.
+- Manuscript source: `apps/manuscript/`.
+- Gateway source: `apps/north-gateway/`.
+- Vercel project roots now point to those application directories.
+- Production aliases remain attached to their existing projects. The `north-production` branch is being validated with preview deployments; it has not replaced the production branch.
+
+## Gateway
+
 - Four application entry points are represented.
-- Manuscript links to the separately deployed editor.
-- Matrix, Canvas, and Archive are intentionally marked as coming soon.
+- Manuscript opens the deployed editor.
+- Matrix, Canvas and Archive remain clearly marked as coming soon.
 - The Manuscript launch transition is decorative navigation, not an application runtime feature.
 
-### Manuscript
-- TipTap rich-text editor and local IndexedDB document storage.
-- Debounced autosave, basic recovery, offline app-shell cache.
-- Basic DOCX/HTML/TXT import and DOCX/HTML/TXT export.
-- Browser print-to-PDF workflow.
-- Important gaps remain: true pagination, reliable PDF export, ODT, headers/footers, footnotes, TOC, comments, track changes, version history, and full cross-device QA.
-- Word count code has been corrected, but its live UI behavior still needs verification in the deployed app.
+## Manuscript — hardening in progress
 
-## Matrix — readiness assessment
+Implemented:
+- TipTap rich-text editing and local IndexedDB storage through Dexie.
+- Serialized document writes, explicit save flushing before switching documents, and error-aware save status.
+- IndexedDB validation and compatibility with the existing `continuum-local` database so existing browser documents are retained.
+- DOCX, HTML and TXT import; DOCX, HTML and TXT export; browser print-to-PDF.
+- App-shell offline caching with network-first navigation and cached static assets.
+- Unit tests for local document create/read/update and validation.
+- Build now runs the test suite before TypeScript and Vite production compilation.
 
-**Not ready to launch or claim as a working application.** There is currently no spreadsheet editor implementation in this repository.
+Still not production-complete:
+- True pagination and page layout controls.
+- Reliable PDF export beyond browser printing.
+- ODT import/export.
+- Headers/footers, page numbering, footnotes/endnotes, TOC and bookmarks.
+- Comments, suggestions, track changes and document navigation.
+- Version history, user-facing recovery and backup/restore.
+- Image file upload, persistence and wrapping controls.
+- Accessibility review and automated end-to-end tests.
+- Real-device QA, especially Safari/iOS, offline recovery and DOCX round-trip fidelity.
+
+## Matrix — readiness
+
+**Not ready to launch.** There is no spreadsheet editor implementation yet.
 
 Before Matrix can be called usable, it needs:
-1. A real grid with cell selection, editing, copy/paste, fill, resizing, and keyboard navigation.
-2. Formula parsing and calculation, including dependency updates and error handling.
-3. Multiple sheets, row/column operations, and reliable undo/redo.
-4. Formatting, number/date formats, sorting, filtering, and basic charts.
-5. Import/export for XLSX and CSV, with formula/value fidelity tested.
-6. Local persistence, autosave, offline behavior, and recovery.
-7. Accessibility, mobile behavior, performance, and real-file QA.
+1. A real grid with cell selection, editing, copy/paste, fill, resizing and keyboard navigation.
+2. Formula parsing and calculation with dependency updates and error handling.
+3. Multiple sheets, row/column operations and reliable undo/redo.
+4. Formatting, number/date formats, sorting, filtering and basic charts.
+5. XLSX and CSV import/export with formula/value fidelity tested.
+6. Local persistence, autosave, offline behaviour and recovery.
+7. Accessibility, mobile behaviour, performance and real-file QA.
 
-The implementation should build on a mature spreadsheet engine/library rather than simulate a spreadsheet with a table. Library choice and licensing must be reviewed before implementation.
+Use a mature spreadsheet engine/library rather than simulating a spreadsheet with an HTML table. Review capability and licensing before selection.
 
-## Suggested sequence
+## Release sequence
 
-1. Stabilize and verify Manuscript's core editing, word count, autosave, and import/export.
-2. Build Matrix as a real spreadsheet application with a dedicated data model and calculation engine.
-3. Integrate Matrix into the North shell and shared local document library.
-4. Start Canvas and Archive only after their product requirements are defined.
+1. Complete Manuscript reliability, data safety, pagination and interchange.
+2. Validate with automated and real-browser workflows.
+3. Release Manuscript only after the release gates below pass.
+4. Build Matrix as a real spreadsheet application.
+5. Define Canvas and Archive before implementation.
 
-## Release rule
+## Release gates
 
-A feature is not considered complete because it compiles or appears in the interface. It must work with real documents, survive reload/offline use where applicable, and be tested in supported browsers.
+A feature is not complete because it compiles or appears in the interface. It must work with real documents, survive reloads and offline use where applicable, and be tested in supported browsers. Never replace the production deployment until the candidate is verified and a rollback path is confirmed.
