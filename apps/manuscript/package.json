@@ -3,7 +3,12 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run test && tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
   "dependencies": {
     "@tiptap/extension-image": "^3.0.9",
     "@tiptap/extension-link": "^3.0.9",
@@ -24,7 +29,9 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "~5.6.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "fake-indexeddb": "^6.0.0",
+    "vitest": "^2.1.8"
   },
   "overrides": {
     "@babel/helpers": "7.29.14"
