@@ -5,7 +5,7 @@ import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import { TableKitPlus } from 'tiptap-table-plus';
+import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
 import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, type ManuscriptDocument } from './db';
@@ -46,7 +46,8 @@ export default function App() {
     extensions: [
       StarterKit, Underline, Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
-      TableKitPlus.configure({
+      TablePlus.configure({
+        resizable: true,
         resizeHandleStyle: {
           background: '#a1a1a6',
           width: '3px',
@@ -55,6 +56,9 @@ export default function App() {
           hoverOpacity: 0.9,
         },
       }),
+      TableRowPlus,
+      TableHeaderPlus,
+      TableCellPlus,
       PaginationPlus.configure(MANUSCRIPT_PAGINATION),
     ],
     content: starter,
