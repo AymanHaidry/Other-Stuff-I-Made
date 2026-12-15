@@ -5,10 +5,10 @@ import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table/row';
-import TableHeader from '@tiptap/extension-table/header';
-import TableCell from '@tiptap/extension-table/cell';
+import { Table } from '@tiptap/extension-table';
+import { TableRow } from '@tiptap/extension-table/row';
+import { TableHeader } from '@tiptap/extension-table/header';
+import { TableCell } from '@tiptap/extension-table/cell';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
