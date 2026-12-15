@@ -23,7 +23,14 @@ describe('Manuscript local document store', () => {
 
     await saveDocument(document);
 
-    await expect(db.documents.get('document-1')).resolves.toMatchObject(document);
+    await expect(db.documents.get('document-1')).resolves.toMatchObject({
+      id: document.id,
+      title: document.title,
+      content: document.content,
+      createdAt: document.createdAt,
+    });
+    const stored = await db.documents.get('document-1');
+    expect(stored?.updatedAt).toBeGreaterThanOrEqual(now);
   });
 
   it('normalises an empty title without losing content', async () => {
