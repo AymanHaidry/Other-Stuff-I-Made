@@ -15,7 +15,7 @@ The suite gateway is in [apps/north-gateway](apps/north-gateway/).
 
 ## Repository layout
 
-- `apps/manuscript/` — React, Vite and TipTap writing application.
+- `apps/manuscript/` — React, Vite and TipTap writing application, with Tauri 2 Windows desktop packaging.
 - `apps/north-gateway/` — static North application launcher.
 - `packages/` — shared North code, introduced only when a real shared abstraction exists.
 - `docs/` — architecture, product decisions and delivery roadmap.
