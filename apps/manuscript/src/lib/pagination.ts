@@ -1,8 +1,6 @@
-import { PAGE_SIZES } from 'tiptap-pagination-plus';
-
 export const MANUSCRIPT_PAGINATION = {
-  pageWidth: PAGE_SIZES.A4.width,
-  pageHeight: PAGE_SIZES.A4.height,
+  pageWidth: 794,
+  pageHeight: 1123,
   pageGap: 28,
   pageGapBorderSize: 1,
   pageGapBorderColor: '#dedee1',
