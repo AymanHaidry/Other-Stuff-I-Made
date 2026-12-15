@@ -33,6 +33,11 @@ export default function App() {
   const [replace, setReplace] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number | undefined>(undefined);
+  const activeIdRef = useRef('');
+  const titleRef = useRef(title);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const persistRef = useRef<(html: string, nextTitle?: string) => Promise<void>>(async () => {});
+  const initializationRef = useRef<Promise<ManuscriptDocument[]> | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -45,54 +50,118 @@ export default function App() {
     onUpdate: ({ editor: current }) => {
       setSaved('saving');
       window.clearTimeout(saveTimer.current);
-      saveTimer.current = window.setTimeout(() => persist(current.getHTML()), 450);
+      const html = current.getHTML();
+      saveTimer.current = window.setTimeout(() => {
+        void persistRef.current(html).catch(error => {
+          console.error('Manuscript autosave failed:', error);
+          setSaved('error');
+        });
+      }, 450);
     }
   });
 
   const active = useMemo(() => docs.find(d => d.id === activeId), [docs, activeId]);
-  const persist = useCallback(async (html: string, nextTitle = title) => {
-    if (!activeId) return;
-    const now = Date.now();
-    const previous = await db.documents.get(activeId);
-    await saveDocument({ id: activeId, title: nextTitle, content: html, createdAt: previous?.createdAt ?? now, updatedAt: now });
-    setSaved('saved');
-    setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
-  }, [activeId, title]);
-
-  useEffect(() => {
-    db.documents.orderBy('updatedAt').reverse().toArray().then(async all => {
-      if (all.length) { setDocs(all); setActiveId(all[0].id); setTitle(all[0].title); editor?.commands.setContent(all[0].content); }
-      else {
-        const first = { id: makeId(), title: 'Untitled document', content: starter, createdAt: Date.now(), updatedAt: Date.now() };
-        await saveDocument(first); setDocs([first]); setActiveId(first.id); setTitle(first.title);
+  const persist = useCallback(async (html: string, nextTitle = titleRef.current) => {
+    const id = activeIdRef.current;
+    if (!id) return;
+    saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
+      const now = Date.now();
+      const previous = await db.documents.get(id);
+      await saveDocument({ id, title: nextTitle, content: html, createdAt: previous?.createdAt ?? now, updatedAt: now });
+      if (activeIdRef.current === id) {
+        setSaved(navigator.onLine ? 'saved' : 'offline');
+        setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
       }
     });
+    await saveQueue.current;
+  }, []);
+  persistRef.current = persist;
+
+  const flushSave = useCallback(async () => {
+    window.clearTimeout(saveTimer.current);
+    if (!editor || !activeIdRef.current) return;
+    await persist(editor.getHTML(), titleRef.current);
+  }, [editor, persist]);
+
+  useEffect(() => {
+    if (!editor) return;
+    let cancelled = false;
+    if (!initializationRef.current) {
+      initializationRef.current = (async () => {
+        const all = await db.documents.orderBy('updatedAt').reverse().toArray();
+        if (all.length) return all;
+        const now = Date.now();
+        const first = { id: makeId(), title: 'Untitled document', content: starter, createdAt: now, updatedAt: now };
+        await saveDocument(first);
+        return [first];
+      })();
+    }
+    initializationRef.current.then(all => {
+      if (cancelled) return;
+      activeIdRef.current = all[0].id;
+      titleRef.current = all[0].title;
+      setDocs(all);
+      setActiveId(all[0].id);
+      setTitle(all[0].title);
+      editor.commands.setContent(all[0].content, { emitUpdate: false });
+    }).catch(error => {
+      console.error('Manuscript could not load local documents:', error);
+      if (!cancelled) setSaved('error');
+    });
+    return () => { cancelled = true; };
   }, [editor]);
 
   useEffect(() => {
-    if (!editor || !active) return;
-    if (active.id !== activeId) return;
-    if (editor.getHTML() !== active.content) editor.commands.setContent(active.content);
+    if (!editor || !active || active.id !== activeId) return;
+    if (editor.getHTML() !== active.content) editor.commands.setContent(active.content, { emitUpdate: false });
+    titleRef.current = active.title;
     setTitle(active.title);
   }, [activeId]);
 
   useEffect(() => {
     const update = () => setSaved(navigator.onLine ? 'saved' : 'offline');
-    window.addEventListener('online', update); window.addEventListener('offline', update);
-    update(); return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
-  }, []);
+    const flush = () => { void flushSave().catch(error => { console.error('Final document save failed:', error); setSaved('error'); }); };
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    update();
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+      window.removeEventListener('pagehide', flush);
+      window.clearTimeout(saveTimer.current);
+    };
+  }, [flushSave]);
 
   const createDocument = async () => {
-    if (editor && activeId) await persist(editor.getHTML());
-    const doc = { id: makeId(), title: 'Untitled document', content: starter, createdAt: Date.now(), updatedAt: Date.now() };
-    await saveDocument(doc); setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
-    setActiveId(doc.id); setTitle(doc.title); editor?.commands.setContent(starter);
+    await flushSave();
+    const now = Date.now();
+    const doc = { id: makeId(), title: 'Untitled document', content: starter, createdAt: now, updatedAt: now };
+    await saveDocument(doc);
+    activeIdRef.current = doc.id;
+    titleRef.current = doc.title;
+    setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
+    setActiveId(doc.id);
+    setTitle(doc.title);
+    editor?.commands.setContent(starter, { emitUpdate: false });
+    setSaved(navigator.onLine ? 'saved' : 'offline');
   };
-  const openDocument = (doc: ManuscriptDocument) => {
-    if (editor && activeId) void persist(editor.getHTML());
-    setActiveId(doc.id); setTitle(doc.title); editor?.commands.setContent(doc.content);
+  const openDocument = async (doc: ManuscriptDocument) => {
+    if (doc.id === activeIdRef.current) return;
+    await flushSave();
+    activeIdRef.current = doc.id;
+    titleRef.current = doc.title;
+    setActiveId(doc.id);
+    setTitle(doc.title);
+    editor?.commands.setContent(doc.content, { emitUpdate: false });
+    setSaved(navigator.onLine ? 'saved' : 'offline');
   };
-  const rename = async (value: string) => { setTitle(value); if (activeId) await persist(editor?.getHTML() ?? starter, value); };
+  const rename = async (value: string) => {
+    titleRef.current = value;
+    setTitle(value);
+    if (activeIdRef.current) await persist(editor?.getHTML() ?? starter, value);
+  };
   const exportHtml = () => download(safeName(title) + '.html', editor?.getHTML() ?? '', 'text/html');
   const exportText = () => download(safeName(title) + '.txt', editor?.getText() ?? '', 'text/plain');
   const exportDocx = async () => {
@@ -110,7 +179,7 @@ export default function App() {
         const mammoth = await import('mammoth');
         const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value;
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
-      else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\\r?\\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
+      else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
       const doc = { id: makeId(), title: file.name.replace(/\\.(docx|html?|txt)$/i, ''), content: html || starter, createdAt: Date.now(), updatedAt: Date.now() };
       await saveDocument(doc); setDocs(await db.documents.orderBy('updatedAt').reverse().toArray()); setActiveId(doc.id); setTitle(doc.title); editor.commands.setContent(doc.content);
@@ -134,7 +203,7 @@ export default function App() {
   const addLink = () => {
     const url = window.prompt('Link URL'); if (url) editor?.chain().focus().setLink({ href: url }).run();
   };
-  const wordCount = (editor.getText().match(/\S+/g) ?? []).length;
+  const wordCount = (editor?.getText().match(/\S+/g) ?? []).length;
   const charCount = editor?.getText().length ?? 0;
 
   if (!editor) return null;
@@ -142,7 +211,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark">N</span><span>SKEYEDIER NORTH</span><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
-        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : 'Saved'}</span>
+        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed · retrying' : 'Saved'}</span>
         <button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
