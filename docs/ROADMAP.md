@@ -63,3 +63,19 @@ Use a mature spreadsheet engine/library rather than simulating a spreadsheet wit
 ## Release gates
 
 A feature is not complete because it compiles or appears in the interface. It must work with real documents, survive reloads and offline use where applicable, and be tested in supported browsers. Never replace the production deployment until the candidate is verified and a rollback path is confirmed.
+
+
+## Desktop and release pipeline
+
+- Tauri 2 Windows desktop shell is configured under `apps/manuscript/src-tauri/`.
+- CI verifies web tests, TypeScript, production Vite build and npm audit.
+- Windows CI builds an NSIS installer and uploads it as a workflow artifact.
+- Version tags matching `manuscript-v*` create a draft GitHub Release with the installer.
+- Releases remain unsigned until a Windows code-signing certificate is configured.
+- The first desktop installer must be smoke-tested on a clean Windows machine before publication.
+
+## Pagination implementation
+
+- A4 visual pagination is integrated through the MIT-licensed `tiptap-pagination-plus` extension.
+- Page size, margins, inter-page gap and page numbering are configured.
+- The extension must be tested with long documents, large images, tables, undo/redo, DOCX round trips and print output before claiming full Word-like layout fidelity.
