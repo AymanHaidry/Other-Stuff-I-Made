@@ -10,6 +10,7 @@ import { TableRow } from '@tiptap/extension-table/row';
 import { TableHeader } from '@tiptap/extension-table/header';
 import { TableCell } from '@tiptap/extension-table/cell';
 import { db, saveDocument, type ManuscriptDocument } from './db';
+import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
@@ -171,8 +172,7 @@ export default function App() {
   const exportText = () => download(safeName(title) + '.txt', editor?.getText() ?? '', 'text/plain');
   const exportDocx = async () => {
     try {
-      const htmlToDocx = (await import('html-to-docx')).default;
-      const blob = await htmlToDocx(editor?.getHTML() ?? '<p></p>', undefined, { table: { row: { cantSplit: true } }, footer: true, pageNumber: true });
+      const blob = await createDocxBlob(editor?.getHTML() ?? '<p></p>');
       download(safeName(title) + '.docx', blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     } catch (error) { console.error(error); alert('DOCX export could not complete in this browser.'); }
   };
