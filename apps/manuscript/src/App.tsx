@@ -51,9 +51,8 @@ export default function App() {
         resizeHandleStyle: {
           background: '#a1a1a6',
           width: '3px',
-          opacity: 0.65,
+          opacity: '0.65',
           borderRadius: '2px',
-          hoverOpacity: 0.9,
         },
       }),
       TableRowPlus,
