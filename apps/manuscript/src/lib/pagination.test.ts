@@ -3,8 +3,8 @@ import { MANUSCRIPT_PAGINATION } from './pagination';
 
 describe('Manuscript page layout', () => {
   it('uses A4 dimensions', () => {
-    expect(MANUSCRIPT_PAGINATION.width).toBe(794);
-    expect(MANUSCRIPT_PAGINATION.height).toBe(1123);
+    expect(MANUSCRIPT_PAGINATION.pageWidth).toBe(794);
+    expect(MANUSCRIPT_PAGINATION.pageHeight).toBe(1123);
   });
 
   it('reserves consistent printable margins and page numbering', () => {
