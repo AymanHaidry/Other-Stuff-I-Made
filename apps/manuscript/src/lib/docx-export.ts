@@ -1,12 +1,12 @@
-import { Document, Packer } from 'docx';
-import { htmlToContent } from 'docx/html';
-
 /**
- * Convert the editor's supported HTML into a browser-generated DOCX Blob.
- * Kept behind a dynamic import at the call site so document export is not
- * downloaded until the user requests it.
+ * Convert editor HTML into a browser-generated DOCX Blob.
+ * The exporter is loaded only when the user requests a DOCX download.
  */
 export async function createDocxBlob(html: string): Promise<Blob> {
+  const [{ Document, Packer }, { htmlToContent }] = await Promise.all([
+    import('docx'),
+    import('docx/html'),
+  ]);
   const children = htmlToContent(html);
   const document = new Document({
     sections: [{ children }],
