@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050507">
+<meta name="description" content="Skeyedier — tools for the work worth making.">
+<title>Skeyedier</title>
+<style>
+:root{color-scheme:dark;--bg:#050507;--fg:#f5f4f2;--muted:#8d8b91;--line:rgba(255,255,255,.13)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif}
+body{overflow-x:hidden;background:radial-gradient(ellipse at 50% 48%,#15151c 0%,#09090d 36%,#050507 72%)}
+.stars{position:fixed;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(1px 1px at 12% 18%,#fff 45%,transparent 60%),radial-gradient(1px 1px at 77% 27%,#fff 45%,transparent 60%),radial-gradient(1px 1px at 62% 81%,#fff 45%,transparent 60%),radial-gradient(1px 1px at 28% 72%,#fff 45%,transparent 60%),radial-gradient(1px 1px at 89% 63%,#fff 45%,transparent 60%);background-size:370px 310px}
+header{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:30px clamp(22px,6vw,88px);font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+.wordmark{font-weight:650;letter-spacing:.22em}.company{color:var(--muted);letter-spacing:.13em}
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:clamp(62px,11vh,130px) 28px 70px}
+.eyebrow{text-align:center;color:#aaa7b0;font-size:11px;letter-spacing:.28em;text-transform:uppercase}
+h1{text-align:center;font-size:clamp(54px,10vw,112px);letter-spacing:-.075em;line-height:.95;font-weight:560;margin:22px 0 18px}
+.sub{text-align:center;color:#a7a4ad;font-size:clamp(15px,2vw,19px);font-weight:350;letter-spacing:.01em;margin:0 auto;max-width:550px;line-height:1.65}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:clamp(60px,9vh,100px) auto 0;max-width:1040px}
+.card{position:relative;min-height:210px;padding:25px 22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012));text-align:left;color:inherit;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;transition:border-color .35s,transform .35s,background .35s;cursor:pointer}
+.card:hover{border-color:rgba(255,255,255,.35);transform:translateY(-4px);background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.02))}
+.card:focus-visible{outline:2px solid white;outline-offset:4px}
+.num{font-size:10px;color:#77747d;letter-spacing:.16em}
+.card h2{font-size:24px;letter-spacing:-.045em;font-weight:520;margin:0 0 9px}
+.card p{font-size:13px;line-height:1.5;color:#99969f;margin:0;max-width:190px}
+.arrow{align-self:flex-end;color:#c9c6ce;font-size:20px}
+.soon{cursor:default}.soon:hover{transform:none;border-color:var(--line);background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012))}
+.soon .status{font-size:10px;color:#b4aebe;letter-spacing:.18em;text-transform:uppercase}
+footer{position:relative;z-index:1;text-align:center;color:#68666d;font-size:11px;letter-spacing:.08em;padding:12px 20px 36px}
+#warp{position:fixed;inset:0;z-index:10;display:grid;place-items:center;pointer-events:none;opacity:0;background:#000}
+#warp:before{content:"";width:8px;height:8px;border-radius:50%;background:#000;box-shadow:0 0 18px 8px rgba(255,255,255,.16),0 0 80px 24px rgba(160,160,180,.14);transform:scale(0)}
+#warp.active{opacity:1;animation:fade .95s ease forwards}
+#warp.active:before{animation:collapse .95s cubic-bezier(.6,0,.9,.3) forwards}
+@keyframes collapse{0%{transform:scale(0);box-shadow:0 0 18px 8px rgba(255,255,255,.16),0 0 80px 24px rgba(160,160,180,.14)}45%{transform:scale(8);box-shadow:0 0 35px 20px rgba(255,255,255,.2),0 0 160px 65px rgba(190,190,210,.22)}100%{transform:scale(180);box-shadow:0 0 0 0 #000}}
+@keyframes fade{0%{opacity:0}15%,85%{opacity:1}100%{opacity:1}}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{min-height:180px;padding:20px 17px}header{padding-top:23px}}
+@media(max-width:390px){.grid{grid-template-columns:1fr}.card{min-height:145px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}#warp.active{animation:none}#warp.active:before{animation:none;transform:scale(180)}}
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<header><div class="wordmark">SKEYEDIER</div><div class="company">An independent technology company</div></header>
+<main>
+<div class="eyebrow">A quieter kind of possibility</div>
+<h1>North.</h1>
+<p class="sub">Four directions. One horizon.<br>Tools made to give your ideas somewhere to go.</p>
+<section class="grid" aria-label="Skeyedier applications">
+<button class="card" id="manuscript" type="button"><span class="num">01 / CREATE</span><div><h2>Manuscript</h2><p>For thoughts that deserve to become something.</p></div><span class="arrow">↗</span></button>
+<div class="card soon"><span class="num">02 / DISCOVER</span><div><h2>Matrix</h2><p>Some ideas are still finding their shape.</p></div><span class="status">Coming in its own time</span></div>
+<div class="card soon"><span class="num">03 / IMAGINE</span><div><h2>Canvas</h2><p>A blank space, waiting for a first spark.</p></div><span class="status">A little further ahead</span></div>
+<div class="card soon"><span class="num">04 / KEEP</span><div><h2>Archive</h2><p>For the things worth carrying forward.</p></div><span class="status">When the moment is right</span></div>
+</section>
+</main>
+<footer>© Skeyedier · Made for what comes next.</footer>
+<div id="warp" aria-hidden="true"></div>
+<script>
+const button=document.getElementById('manuscript');
+button.addEventListener('click',()=>{
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){location.href='https://north-manuscript.vercel.app';return;}
+  document.getElementById('warp').classList.add('active');
+  document.body.style.overflow='hidden';
+  window.setTimeout(()=>location.href='https://north-manuscript.vercel.app',820);
+});
+</script>
+</body></html>
