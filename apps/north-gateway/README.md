@@ -13,7 +13,7 @@ Open `index.html` in a browser or serve this directory with any static web serve
 
 ## Deployment
 Vercel project: `skeyedier`
-Root directory: `SkeyedierGateway`
+Root directory: `apps/north-gateway`
 Primary domain: `skeyedier.vercel.app`
 
 The Manuscript destination is currently `north-manuscript.vercel.app`.
