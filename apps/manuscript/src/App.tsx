@@ -9,7 +9,8 @@ import { Table } from '@tiptap/extension-table';
 import { TableRow } from '@tiptap/extension-table/row';
 import { TableHeader } from '@tiptap/extension-table/header';
 import { TableCell } from '@tiptap/extension-table/cell';
-import { PaginationPlus, PAGE_SIZES } from 'tiptap-pagination-plus';
+import { PaginationPlus } from 'tiptap-pagination-plus';
+import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -49,20 +50,7 @@ export default function App() {
       StarterKit, Underline, Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
       Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
-      PaginationPlus.configure({
-        ...PAGE_SIZES.A4,
-        pageGap: 28,
-        pageGapBorderSize: 1,
-        pageGapBorderColor: '#dedee1',
-        pageBreakBackground: '#f0f0f2',
-        marginTop: 72,
-        marginBottom: 72,
-        marginLeft: 72,
-        marginRight: 72,
-        contentMarginTop: 0,
-        contentMarginBottom: 0,
-        footerRight: 'Page {page}',
-      }),
+      PaginationPlus.configure(MANUSCRIPT_PAGINATION),
     ],
     content: starter,
     editorProps: { attributes: { class: 'manuscript-content', spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' } },
