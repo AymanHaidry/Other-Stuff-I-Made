@@ -134,7 +134,7 @@ export default function App() {
   const addLink = () => {
     const url = window.prompt('Link URL'); if (url) editor?.chain().focus().setLink({ href: url }).run();
   };
-  const wordCount = (editor.getText().match(/\\S+/g) ?? []).length;
+  const wordCount = (editor.getText().match(/\S+/g) ?? []).length;
   const charCount = editor?.getText().length ?? 0;
 
   if (!editor) return null;
