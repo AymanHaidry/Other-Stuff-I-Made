@@ -16,15 +16,18 @@ const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
 const makeId = () => crypto.randomUUID();
 const download = (name: string, content: BlobPart, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-const safeName = (name: string) => (name.trim() || 'Untitled').replace(/[\\/:*?"<>|]+/g, '-');
+const safeName = (name: string) => (name.trim() || 'Untitled').replace(/[\\/:*?"<>|]+/g, '-').replace(/[. ]+$/g, '').slice(0, 120) || 'Untitled';
 
 export default function App() {
   const [docs, setDocs] = useState<ManuscriptDocument[]>([]);
   const [activeId, setActiveId] = useState('');
   const [title, setTitle] = useState('Untitled document');
-  const [saved, setSaved] = useState<'saved' | 'saving' | 'offline'>('saved');
+  const [saved, setSaved] = useState<'saved' | 'saving' | 'offline' | 'error'>('saved');
   const [dark, setDark] = useState(false);
   const [focus, setFocus] = useState(false);
   const [sidebar, setSidebar] = useState(true);
@@ -124,12 +127,14 @@ export default function App() {
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    const onVisibilityChange = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     update();
     return () => {
       window.removeEventListener('online', update);
       window.removeEventListener('offline', update);
       window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearTimeout(saveTimer.current);
     };
   }, [flushSave]);
@@ -181,8 +186,16 @@ export default function App() {
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
       else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
-      const doc = { id: makeId(), title: file.name.replace(/\\.(docx|html?|txt)$/i, ''), content: html || starter, createdAt: Date.now(), updatedAt: Date.now() };
-      await saveDocument(doc); setDocs(await db.documents.orderBy('updatedAt').reverse().toArray()); setActiveId(doc.id); setTitle(doc.title); editor.commands.setContent(doc.content);
+      await flushSave();
+      const now = Date.now();
+      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, createdAt: now, updatedAt: now };
+      await saveDocument(doc);
+      activeIdRef.current = doc.id;
+      titleRef.current = doc.title;
+      setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
+      setActiveId(doc.id); setTitle(doc.title);
+      editor.commands.setContent(doc.content, { emitUpdate: false });
+      setSaved(navigator.onLine ? 'saved' : 'offline');
     } catch (error) { console.error(error); alert('That document could not be imported.'); }
   };
   const findReplace = () => {
