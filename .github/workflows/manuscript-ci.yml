@@ -1,20 +1,28 @@
-name: Manuscript quality
+name: Manuscript CI
 
 on:
   push:
-    branches: [north-production]
+    branches: [north-production, north-desktop-pagination]
     paths:
       - 'apps/manuscript/**'
-      - 'package.json'
       - '.github/workflows/manuscript-ci.yml'
+      - '.github/workflows/manuscript-release.yml'
   pull_request:
     paths:
       - 'apps/manuscript/**'
-      - 'package.json'
       - '.github/workflows/manuscript-ci.yml'
+      - '.github/workflows/manuscript-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manuscript-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
+    name: Web quality gates
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,8 +33,35 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Report dependency advisories
-        run: |
-          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
-          node -e 'const a = require(process.env.RUNNER_TEMP + "/npm-audit.json"); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({ name, severity: v.severity, range: v.range, fixAvailable: v.fixAvailable, via: v.via.map(x => typeof x === "string" ? x : { title: x.title, url: x.url, range: x.range }) }))'
-      - run: npm run build
+      - name: Security audit
+        run: npm audit --audit-level=high
+      - name: Tests, TypeScript and production build
+        run: npm run build
+
+  windows-installer:
+    name: Windows installer smoke build
+    runs-on: windows-latest
+    needs: verify
+    defaults:
+      run:
+        working-directory: apps/manuscript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/manuscript/src-tauri -> target
+      - run: npm install
+      - name: Generate Windows application icons
+        run: npm run tauri:icons
+      - name: Build NSIS installer
+        run: npm run tauri:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Manuscript-Windows-Installer
+          path: apps/manuscript/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
