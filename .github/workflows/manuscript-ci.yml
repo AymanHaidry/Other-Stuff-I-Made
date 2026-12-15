@@ -1,0 +1,30 @@
+name: Manuscript quality
+
+on:
+  push:
+    branches: [north-production]
+    paths:
+      - 'apps/manuscript/**'
+      - 'package.json'
+      - '.github/workflows/manuscript-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/manuscript/**'
+      - 'package.json'
+      - '.github/workflows/manuscript-ci.yml'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/manuscript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/manuscript/package-lock.json
+      - run: npm install
+      - run: npm run build
