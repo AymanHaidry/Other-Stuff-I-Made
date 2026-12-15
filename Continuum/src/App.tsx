@@ -140,7 +140,7 @@ export default function App() {
   if (!editor) return null;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">C</span><span>CONTINUUM</span><i>/</i><strong>Manuscript</strong></div>
+      <div className="brand"><span className="brand-mark">N</span><span>SKEYEDIER NORTH</span><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
         <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : 'Saved'}</span>
         <button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
