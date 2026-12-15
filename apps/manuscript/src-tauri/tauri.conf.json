@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Manuscript",
+  "version": "2.1.0",
+  "identifier": "com.skeyedier.north.manuscript",
+  "build": {
+    "beforeDevCommand": "npm run dev -- --host 127.0.0.1",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Manuscript — Skeyedier North",
+        "width": 1440,
+        "height": 960,
+        "minWidth": 720,
+        "minHeight": 560,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "category": "Productivity",
+    "shortDescription": "A focused, local-first writing app.",
+    "longDescription": "Skeyedier North Manuscript is a focused word processor that stores documents locally on your device.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
