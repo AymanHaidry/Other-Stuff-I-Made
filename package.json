@@ -1,0 +1,16 @@
+{
+  "name": "skeyedier-north",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/manuscript"
+  ],
+  "scripts": {
+    "dev:manuscript": "npm run dev --workspace @skeyedier/manuscript",
+    "build": "npm run build --workspace @skeyedier/manuscript",
+    "preview:manuscript": "npm run preview --workspace @skeyedier/manuscript"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

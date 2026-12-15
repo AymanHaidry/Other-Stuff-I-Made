@@ -1,50 +1,49 @@
-# Skeyedier
+# Skeyedier North
 
-Independent technology company.
+A focused, local-first office suite by Skeyedier.
 
-## Product family
+## Applications
 
-### Skeyedier North
-A focused, local-first office suite with four applications:
-
-| App | Purpose | Status |
+| Application | Purpose | Status |
 |---|---|---|
-| **Manuscript** | Word processing and documents | Working V2 foundation; production hardening remains |
-| **Matrix** | Spreadsheets | Not started |
-| **Canvas** | Presentations and visual documents | Coming later |
-| **Archive** | File and document library | Coming later |
+| [Manuscript](apps/manuscript/) | Word processing | Active development; production hardening in progress |
+| [Matrix](apps/matrix/) | Spreadsheets | Planned |
+| [Canvas](apps/canvas/) | Presentations | Planned |
+| [Archive](apps/archive/) | Document library | Planned |
 
-The gateway lives in `SkeyedierGateway/`. The Manuscript Vite application currently lives in `Continuum/` because that was its original project directory; the folder name is historical, not the product name.
+The suite gateway is in [apps/north-gateway](apps/north-gateway/).
 
-## Repository map
+## Repository layout
 
-- `SkeyedierGateway/` — four-app North launcher and navigation.
-- `Continuum/` — Manuscript application source (legacy directory name).
-- `docs/ROADMAP.md` — implementation status and next milestones.
-- `Intrucive.html`, `Intrucive (1).html` — older standalone experiments retained from the original repository.
-
-## Branches
-
-- `main` — original repository content; preserved and not used for North development.
-- `continuum-v2` — earlier V2 development/deployment branch; retained as a fallback snapshot.
-- `skeyedier-north` — organized Skeyedier North development branch.
-
-Do not delete the legacy branches until the new production deployment and rollback path are verified. Vercel projects may still be configured to deploy from `continuum-v2`; changing that setting is a separate deployment step.
+- `apps/manuscript/` — React, Vite and TipTap writing application.
+- `apps/north-gateway/` — static North application launcher.
+- `packages/` — shared North code, introduced only when a real shared abstraction exists.
+- `docs/` — architecture, product decisions and delivery roadmap.
+- `experiments/legacy/` — preserved standalone experiments from the original repository.
 
 ## Local development
 
-Manuscript:
+Requirements: Node.js 20 or newer and npm.
+
 ```bash
-cd Continuum
 npm install
-npm run dev
+npm run dev:manuscript
+npm run build
 ```
 
-The gateway is a static HTML page in `SkeyedierGateway/index.html`.
+The gateway is a static site; open `apps/north-gateway/index.html` locally or deploy that directory.
 
-## Product principles
+## Engineering principles
 
-- Simple, restrained, and polished.
-- Local-first and useful without a mandatory account.
-- Mature libraries for complex document formats and spreadsheet calculations.
-- No pretend controls: unfinished applications remain clearly marked as coming soon.
+- Local-first; no account or cloud service required to write.
+- Documents stay in the browser's IndexedDB unless the user exports them.
+- A feature is not complete because it renders or compiles: it must work with real documents and survive reloads.
+- Keep application boundaries explicit. Shared packages should contain genuinely shared code, not become a dumping ground.
+- Preserve working deployments while migrations are validated.
+
+## Deployment roots
+
+- Manuscript: `apps/manuscript`
+- North gateway: `apps/north-gateway`
+
+See [the roadmap](docs/ROADMAP.md) and [architecture notes](docs/architecture/north-monorepo.md).
