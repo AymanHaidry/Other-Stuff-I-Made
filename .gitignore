@@ -10,3 +10,6 @@ dist-ssr/
 coverage/
 playwright-report/
 test-results/
+
+# Tauri desktop build output
+apps/manuscript/src-tauri/target/
