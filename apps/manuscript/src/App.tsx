@@ -224,7 +224,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark">N</span><span>SKEYEDIER NORTH</span><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
-        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed · retrying' : 'Saved'}</span>
+        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
         <button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
