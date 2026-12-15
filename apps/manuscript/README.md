@@ -51,3 +51,40 @@ The current editor is a functional foundation, not a full Microsoft Word or Page
 
 ## Data and privacy
 Documents remain in the browser profile's IndexedDB. Clearing site data can remove them. Export important work until backup/restore and version history are implemented. The service worker caches the application shell; it does not upload document content.
+
+
+## Windows desktop app
+
+Manuscript also ships as a Windows desktop application using Tauri 2 and the system WebView2 runtime.
+
+### Requirements
+- Node.js 22+
+- Rust stable toolchain
+- Windows 10/11 with WebView2 Runtime
+
+### Run as a desktop app
+
+```bash
+npm install
+npm run tauri:icons
+npm run tauri:dev
+```
+
+### Build the Windows installer
+
+```bash
+npm install
+npm run tauri:icons
+npm run tauri:build
+```
+
+The NSIS setup executable is written to `src-tauri/target/release/bundle/nsis/`. The installer is per-user by default and does not require administrator privileges.
+
+### CI/CD
+- Pull requests and development pushes run the web tests, TypeScript build, security audit and Windows installer smoke build.
+- The Windows installer is uploaded as a 14-day GitHub Actions artifact.
+- Pushing a tag such as `manuscript-v2.1.0` runs release checks and creates a **draft** GitHub Release containing the NSIS installer. Publish the draft only after installing and testing it.
+
+The desktop app stores its documents in the app's local WebView profile using IndexedDB. It does not sync documents to a cloud account. Clearing application data can remove local documents; export important work until backup/restore is implemented.
+
+Windows installers are currently unsigned. Windows may show a SmartScreen warning until Skeyedier obtains and configures a code-signing certificate.
