@@ -28,7 +28,8 @@ npm run build
 ```
 
 ## Current implementation
-- TipTap editor: headings, emphasis, lists, quotes, links, images and tables.
+- TipTap editor: headings, emphasis, lists, quotes, links, images and pagination-aware resizable tables.
+- Automatic A4 pagination with page numbering and consistent margins.
 - Local document library in IndexedDB through Dexie.
 - Debounced autosave with serialized writes and save flushing before document changes.
 - DOCX, HTML and TXT import; DOCX, HTML and TXT export.
