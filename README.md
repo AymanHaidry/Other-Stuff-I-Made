@@ -7,9 +7,9 @@ A focused, local-first office suite by Skeyedier.
 | Application | Purpose | Status |
 |---|---|---|
 | [Manuscript](apps/manuscript/) | Word processing | Active development; production hardening in progress |
-| [Matrix](apps/matrix/) | Spreadsheets | Planned |
-| [Canvas](apps/canvas/) | Presentations | Planned |
-| [Archive](apps/archive/) | Document library | Planned |
+| [Matrix | Spreadsheets | Planned |
+| [Canvas | Presentations | Planned |
+| [Archive | Document library | Planned |
 
 The suite gateway is in [apps/north-gateway](apps/north-gateway/).
 
