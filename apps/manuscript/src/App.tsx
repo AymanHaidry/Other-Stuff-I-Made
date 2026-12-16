@@ -524,6 +524,8 @@ export default function App() {
           <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
           <span className="tool-separator"/>
           <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
+          {editor.isActive('table') && <button onClick={configureCurrentTable} title="Table settings"><Settings2 size={16}/></button>}
+          {editor.isActive('image') && <button onClick={configureCurrentImage} title="Image settings"><Settings2 size={16}/></button>}
           <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/>
           <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
           <span className="tool-separator"/>
@@ -533,7 +535,6 @@ export default function App() {
           <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
-        {editor.isActive('table') && <div className="table-tools"><span>TABLE</span><button title="Configure table" onClick={configureCurrentTable}><Settings2 size={14}/> Configure</button><button title="Add row" onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
           style={{'--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
