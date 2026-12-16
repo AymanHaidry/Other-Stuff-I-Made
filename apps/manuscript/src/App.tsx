@@ -22,6 +22,7 @@ import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, Lis
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
 const FONT_FAMILIES = ['Arial','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
+const RichTextStyle = TextStyle.extend({ addAttributes() { return { fontSize: { default: null, parseHTML: element => (element as HTMLElement).style.fontSize || null, renderHTML: attrs => attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {} } }; } });
 const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
 const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
 const TUTORIAL_STEPS = [
@@ -73,7 +74,7 @@ export default function App() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit, Underline, TextStyle, FontFamily.configure({ types: ['textStyle'] }), Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
+      StarterKit, Underline, RichTextStyle, FontFamily.configure({ types: ['textStyle'] }), Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
       Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
       TablePlus.configure({
@@ -284,7 +285,7 @@ export default function App() {
   const addLink = setLink;
   const applyFontFamily = (value: string) => {
     setFontFamily(value);
-    editor?.chain().focus().setMark('textStyle', { fontFamily: value }).run();
+    editor?.chain().focus().setFontFamily(value).run();
   };
   const applyFontSize = (value: string) => {
     setFontSize(value);
@@ -308,13 +309,14 @@ export default function App() {
       {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
       <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
     </section>
+    {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
     <header className="topbar editor-topbar">
       <div className="editor-brand"><button className="back-library" onClick={() => void returnToLibrary()} title="Back to documents"><PanelLeftOpen size={16}/><span>Documents</span></button><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
         <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
-        <button data-tour="editor-save" className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
+        <button className="icon-btn" title="Quick tour" onClick={() => {setScreen('library');setTutorialStep(0);}}><HelpCircle size={17}/></button><button data-tour="editor-save" className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
       </div>
@@ -335,6 +337,7 @@ export default function App() {
         {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace selection</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
         <div className="toolbar">
           <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
+          <select aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
           <select aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
           <span className="tool-separator"/>
           <button data-tour="editor-format" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
@@ -360,7 +363,7 @@ export default function App() {
           <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
-        <div className="table-tools"><span>Table</span><button title="Add row" onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>
+        <div className="table-tools"><span>Table</span><button title="Add row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>
         <div className="page-scroll"><article className="paper"><EditorContent editor={editor}/></article></div>
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
       </section>
