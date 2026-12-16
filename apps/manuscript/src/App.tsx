@@ -21,7 +21,7 @@ import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
-const FONT_FAMILIES = ['Arial','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
+const FONT_FAMILIES = ['Arial','Helvetica Neue','Avenir Next','Menlo','Monaco','Optima','Baskerville','Futura','Didot','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
 const RichTextStyle = TextStyle.extend({ addAttributes() { return { fontSize: { default: null, parseHTML: element => (element as HTMLElement).style.fontSize || null, renderHTML: attrs => attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {} } }; } });
 const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
 const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
@@ -249,14 +249,14 @@ export default function App() {
   const findReplace = () => {
     if (!editor || !query) return;
     const needle = query.toLocaleLowerCase();
-    let found: { from: number; to: number } | null = null;
+    const matches: Array<{from:number;to:number}> = [];
     editor.state.doc.descendants((node, pos) => {
-      if (found || !node.isText || !node.text) return;
+      if (matches.length || !node.isText || !node.text) return;
       const index = node.text.toLocaleLowerCase().indexOf(needle);
-      if (index >= 0) found = { from: pos + index, to: pos + index + query.length };
+      if (index >= 0) matches.push({ from: pos + index, to: pos + index + query.length });
     });
-    if (!found) { alert('No match found.'); return; }
-    editor.chain().focus().setTextSelection(found).run();
+    if (!matches.length) { alert('No match found.'); return; }
+    editor.chain().focus().setTextSelection(matches[0]).run();
   };
   const replaceAll = () => {
     if (!editor || !query) return;
@@ -340,8 +340,8 @@ export default function App() {
     <header className="topbar editor-topbar">
       <div className="editor-brand"><button className="back-library" onClick={() => void returnToLibrary()} title="Back to documents"><PanelLeftOpen size={16}/><span>Documents</span></button><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
-        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
-        <button className="icon-btn" title="Quick tour" onClick={() => {setScreen('library');setTutorialStep(0);}}><HelpCircle size={17}/></button><button data-tour="editor-save" className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
+        <span data-tour="editor-save" className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
+        <button className="icon-btn" title="Quick tour" onClick={() => {void returnToLibrary().then(() => setTutorialStep(0));}}><HelpCircle size={17}/></button><button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
       </div>
