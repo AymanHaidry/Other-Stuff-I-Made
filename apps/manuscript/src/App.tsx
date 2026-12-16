@@ -248,10 +248,35 @@ export default function App() {
   };
   const findReplace = () => {
     if (!editor || !query) return;
-    const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, '\\n', '\\n');
-    const index = text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-    if (index < 0) { alert('No match found.'); return; }
-    const from = index + 1; editor.chain().focus().setTextSelection({ from, to: from + query.length }).run();
+    const needle = query.toLocaleLowerCase();
+    let found: { from: number; to: number } | null = null;
+    editor.state.doc.descendants((node, pos) => {
+      if (found || !node.isText || !node.text) return;
+      const index = node.text.toLocaleLowerCase().indexOf(needle);
+      if (index >= 0) found = { from: pos + index, to: pos + index + query.length };
+    });
+    if (!found) { alert('No match found.'); return; }
+    editor.chain().focus().setTextSelection(found).run();
+  };
+  const replaceAll = () => {
+    if (!editor || !query) return;
+    const matches: Array<{from:number;to:number}> = [];
+    const needle = query.toLocaleLowerCase();
+    editor.state.doc.descendants((node,pos) => {
+      if (!node.isText || !node.text) return;
+      let offset = 0;
+      const haystack = node.text.toLocaleLowerCase();
+      while (true) {
+        const index = haystack.indexOf(needle, offset);
+        if (index < 0) break;
+        matches.push({from:pos+index,to:pos+index+query.length});
+        offset = index + query.length;
+      }
+    });
+    if (!matches.length) { alert('No matches found.'); return; }
+    const chain = editor.chain().focus();
+    matches.reverse().forEach(match => chain.insertContentAt(match, replace));
+    chain.run();
   };
   const replaceCurrent = () => {
     if (!editor || !query) return;
@@ -334,7 +359,7 @@ export default function App() {
             <input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/>
           </div>
         </div>
-        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace selection</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
+        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace</button><button className="text-btn" onClick={replaceAll}>Replace all</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
         <div className="toolbar">
           <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
           <select aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
