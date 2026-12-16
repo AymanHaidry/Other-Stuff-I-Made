@@ -66,6 +66,7 @@ const download = (name: string, content: BlobPart, type: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 const safeName = (name: string) => (name.trim() || 'Untitled').replace(/[\\/:*?"<>|]+/g, '-').replace(/[. ]+$/g, '').slice(0, 120) || 'Untitled';
+const readableTextColor = (hex: string) => { const value = hex.replace('#', ''); if (!/^[0-9a-f]{6}$/i.test(value)) return '#202124'; const channels = [0, 2, 4].map(index => parseInt(value.slice(index, index + 2), 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4); const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]; return luminance > 0.48 ? '#202124' : '#f7f7f7'; };
 
 export default function App() {
   const [docs, setDocs] = useState<ManuscriptDocument[]>([]);
@@ -563,7 +564,7 @@ export default function App() {
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
-          style={{'--page-color': pageColor, '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
+          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
           {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
             {contextMenu.type === 'image' ? <>
