@@ -1,19 +1,53 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Extension, Mark } from '@tiptap/core';
+import Highlight from '@tiptap/extension-highlight';
+import TextAlign from '@tiptap/extension-text-align';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import { Table } from '@tiptap/extension-table';
-import { TableRow } from '@tiptap/extension-table/row';
-import { TableHeader } from '@tiptap/extension-table/header';
-import { TableCell } from '@tiptap/extension-table/cell';
+import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
+import { PaginationPlus } from 'tiptap-pagination-plus';
+import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 import { createDocxBlob } from './lib/docx-export';
-import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
+const FONT_FAMILIES = ['Arial','Helvetica Neue','Avenir Next','Menlo','Monaco','Optima','Baskerville','Futura','Didot','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
+const RichTextStyle = Mark.create({
+ name:'textStyle',
+ inclusive:false,
+ addAttributes(){return {
+  fontFamily:{default:null,parseHTML:(element:HTMLElement)=>element.style.fontFamily||null},
+  fontSize:{default:null,parseHTML:(element:HTMLElement)=>element.style.fontSize||null},
+  color:{default:null,parseHTML:(element:HTMLElement)=>element.style.color||null},
+  backgroundColor:{default:null,parseHTML:(element:HTMLElement)=>element.style.backgroundColor||null}
+ };},
+ parseHTML(){return [{tag:'span[style]'}];},
+ renderHTML({mark,HTMLAttributes}){
+  const a=mark.attrs as {fontFamily?:string|null;fontSize?:string|null;color?:string|null;backgroundColor?:string|null};
+  const styles=[a.fontFamily?'font-family:'+a.fontFamily:'',a.fontSize?'font-size:'+a.fontSize:'',a.color?'color:'+a.color:'',a.backgroundColor?'background-color:'+a.backgroundColor:''].filter(Boolean).join(';');
+  return ['span',{...HTMLAttributes,style:styles},0];
+ }
+});
+const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
+const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
+const TUTORIAL_STEPS = [
+ {target:'library-new',title:'Create your first document',body:'Start with a blank page. Your document is saved on this device as you write.'},
+ {target:'editor-font',title:'Choose your typeface',body:'Pick from common Windows, macOS and web-safe font families. A font appears only if it is installed on this device.'},
+ {target:'editor-format',title:'Format as you write',body:'Use emphasis, headings, lists, alignment, highlighting and text colour without leaving the page.'},
+ {target:'editor-insert',title:'Build beyond paragraphs',body:'Insert images, links, emoji and tables. Table tools let you expand or remove rows and columns.'},
+ {target:'editor-save',title:'Your work stays yours',body:'Manuscript autosaves locally. Export important documents regularly; device storage is not a cloud backup.'}
+];
+const LineHeight = Extension.create({
+ name:'lineHeight',
+ addGlobalAttributes(){return [{types:['paragraph','heading'],attributes:{lineHeight:{default:null,parseHTML:element=>(element as HTMLElement).style.lineHeight||null,renderHTML:attributes=>attributes.lineHeight?{style:`line-height: ${attributes.lineHeight}`}:{}}}}];}
+});
 const makeId = () => crypto.randomUUID();
 const download = (name: string, content: BlobPart, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -31,6 +65,13 @@ export default function App() {
   const [saved, setSaved] = useState<'saved' | 'saving' | 'offline' | 'error'>('saved');
   const [dark, setDark] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [screen, setScreen] = useState<'library' | 'editor'>('library');
+  const [fontFamily, setFontFamily] = useState('Arial');
+  const [fontSize, setFontSize] = useState('11pt');
+  const [docFilter, setDocFilter] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
+  const imageRef = useRef<HTMLInputElement>(null);
   const [sidebar, setSidebar] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -45,9 +86,22 @@ export default function App() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit, Underline, Link.configure({ openOnClick: false, autolink: true }),
+      StarterKit, Underline, RichTextStyle, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
+      Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
-      Table.configure({ resizable: true }), TableRow, TableHeader, TableCell
+      TablePlus.configure({
+        resizable: true,
+        resizeHandleStyle: {
+          background: '#a1a1a6',
+          width: '3px',
+          opacity: '0.65',
+          borderRadius: '2px',
+        },
+      }),
+      TableRowPlus,
+      TableHeaderPlus,
+      TableCellPlus,
+      PaginationPlus.configure(MANUSCRIPT_PAGINATION),
     ],
     content: starter,
     editorProps: { attributes: { class: 'manuscript-content', spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' } },
@@ -65,6 +119,14 @@ export default function App() {
   });
 
   const active = useMemo(() => docs.find(d => d.id === activeId), [docs, activeId]);
+  const visibleDocs = useMemo(() => docs.filter(d => d.title.toLocaleLowerCase().includes(docFilter.toLocaleLowerCase())), [docs, docFilter]);
+  useEffect(() => {
+    if (tutorialStep === null) return;
+    const target = document.querySelector<HTMLElement>(`[data-tour="${TUTORIAL_STEPS[tutorialStep]?.target}"]`);
+    target?.scrollIntoView({ behavior:'smooth', block:'center', inline:'center' });
+    target?.classList.add('tour-highlight');
+    return () => target?.classList.remove('tour-highlight');
+  }, [tutorialStep, screen]);
   const persist = useCallback(async (html: string, nextTitle = titleRef.current) => {
     const id = activeIdRef.current;
     if (!id) return;
@@ -102,12 +164,7 @@ export default function App() {
     }
     initializationRef.current.then(all => {
       if (cancelled) return;
-      activeIdRef.current = all[0].id;
-      titleRef.current = all[0].title;
       setDocs(all);
-      setActiveId(all[0].id);
-      setTitle(all[0].title);
-      editor.commands.setContent(all[0].content, { emitUpdate: false });
     }).catch(error => {
       console.error('Manuscript could not load local documents:', error);
       if (!cancelled) setSaved('error');
@@ -147,6 +204,7 @@ export default function App() {
     await saveDocument(doc);
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
+    setScreen('editor');
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setActiveId(doc.id);
     setTitle(doc.title);
@@ -158,6 +216,7 @@ export default function App() {
     await flushSave();
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
+    setScreen('editor');
     setActiveId(doc.id);
     setTitle(doc.title);
     editor?.commands.setContent(doc.content, { emitUpdate: false });
@@ -193,6 +252,7 @@ export default function App() {
       activeIdRef.current = doc.id;
       titleRef.current = doc.title;
       setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
+      setScreen('editor');
       setActiveId(doc.id); setTitle(doc.title);
       editor.commands.setContent(doc.content, { emitUpdate: false });
       setSaved(navigator.onLine ? 'saved' : 'offline');
@@ -200,58 +260,124 @@ export default function App() {
   };
   const findReplace = () => {
     if (!editor || !query) return;
-    const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, '\\n', '\\n');
-    const index = text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-    if (index < 0) { alert('No match found.'); return; }
-    const from = index + 1; editor.chain().focus().setTextSelection({ from, to: from + query.length }).run();
+    const needle = query.toLocaleLowerCase();
+    const matches: Array<{from:number;to:number}> = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (matches.length || !node.isText || !node.text) return;
+      const index = node.text.toLocaleLowerCase().indexOf(needle);
+      if (index >= 0) matches.push({ from: pos + index, to: pos + index + query.length });
+    });
+    if (!matches.length) { alert('No match found.'); return; }
+    editor.chain().focus().setTextSelection(matches[0]).run();
+  };
+  const replaceAll = () => {
+    if (!editor || !query) return;
+    const matches: Array<{from:number;to:number}> = [];
+    const needle = query.toLocaleLowerCase();
+    editor.state.doc.descendants((node,pos) => {
+      if (!node.isText || !node.text) return;
+      let offset = 0;
+      const haystack = node.text.toLocaleLowerCase();
+      while (true) {
+        const index = haystack.indexOf(needle, offset);
+        if (index < 0) break;
+        matches.push({from:pos+index,to:pos+index+query.length});
+        offset = index + query.length;
+      }
+    });
+    if (!matches.length) { alert('No matches found.'); return; }
+    const chain = editor.chain().focus();
+    matches.reverse().forEach(match => chain.insertContentAt(match, replace));
+    chain.run();
   };
   const replaceCurrent = () => {
     if (!editor || !query) return;
     const { from, to } = editor.state.selection;
     if (from !== to) editor.chain().focus().insertContent(replace).run();
   };
-  const addImage = () => {
-    const url = window.prompt('Image URL'); if (url) editor?.chain().focus().setImage({ src: url }).run();
+  const addImage = () => imageRef.current?.click();
+  const insertImageFile = async (file?: File) => {
+    if (!file || !editor) return;
+    if (!file.type.startsWith('image/')) { alert('Choose an image file.'); return; }
+    if (file.size > 8 * 1024 * 1024) { alert('Please choose an image smaller than 8 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run(); };
+    reader.readAsDataURL(file);
   };
-  const addLink = () => {
-    const url = window.prompt('Link URL'); if (url) editor?.chain().focus().setLink({ href: url }).run();
+  const insertEmoji = (emoji: string) => { editor?.chain().focus().insertContent(emoji).run(); setEmojiOpen(false); };
+  const insertTable = () => {
+    const rows = Math.max(1, Math.min(20, Number(window.prompt('Number of rows', '3')) || 3));
+    const cols = Math.max(1, Math.min(12, Number(window.prompt('Number of columns', '3')) || 3));
+    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
   };
+  const setLink = () => {
+    const previous = editor?.getAttributes('link').href as string | undefined;
+    const url = window.prompt('Enter a web address', previous || 'https://');
+    if (url === null) return;
+    if (!url.trim()) { editor?.chain().focus().unsetLink().run(); return; }
+    const normalized = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
+    editor?.chain().focus().setLink({ href: normalized, target: '_blank', rel: 'noopener noreferrer' }).run();
+  };
+  const applyLineHeight = (value: string) => editor?.chain().focus().updateAttributes('paragraph', { lineHeight: value }).run();
+  const addLink = setLink;
+  const applyFontFamily = (value: string) => {
+    setFontFamily(value);
+    editor?.chain().focus().setMark('textStyle', { fontFamily: value }).run();
+  };
+  const applyFontSize = (value: string) => {
+    setFontSize(value);
+    editor?.chain().focus().setMark('textStyle', { fontSize: value }).run();
+  };
+  const returnToLibrary = async () => { await flushSave(); setScreen('library'); };
   const wordCount = (editor?.getText().match(/\S+/g) ?? []).length;
   const charCount = editor?.getText().length ?? 0;
 
-  if (!editor) return null;
-  return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
-    <header className="topbar">
+  if (!editor) return <main className="boot-screen"><span className="brand-mark">N</span><p>Opening Manuscript…</p></main>;
+  if (screen === 'library') return <main className={`library-screen ${dark ? 'dark' : ''}`}>
+    <header className="library-header">
       <div className="brand"><span className="brand-mark">N</span><span>SKEYEDIER NORTH</span><i>/</i><strong>Manuscript</strong></div>
+      <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
+    </header>
+    <section className="library-content">
+      <div className="library-intro"><p className="eyebrow">YOUR WORKSPACE</p><h1>Good writing starts here.</h1><p>Your documents, ready when you are.</p></div>
+      <div className="library-actions"><button data-tour="library-new" className="primary-action" onClick={() => void createDocument()}><FilePlus size={17}/> New document</button><button className="secondary-action" onClick={() => fileRef.current?.click()}><Upload size={16}/> Open a file</button><input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/></div>
+      <div className="library-section-head"><h2>Recent documents</h2><span>{docs.length} {docs.length === 1 ? 'document' : 'documents'}</span></div>
+      <div className="library-search"><Search size={15}/><input aria-label="Search documents" placeholder="Search your documents" value={docFilter} onChange={e => setDocFilter(e.target.value)}/></div>
+      {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
+      <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
+    </section>
+    {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
+  </main>;
+  return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
+    <header className="topbar editor-topbar">
+      <div className="editor-brand"><button className="back-library" onClick={() => void returnToLibrary()} title="Back to documents"><PanelLeftOpen size={16}/><span>Documents</span></button><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
-        <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
-        <button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
+        <span data-tour="editor-save" className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
+        <button className="icon-btn" title="Quick tour" onClick={() => {void returnToLibrary().then(() => setTutorialStep(0));}}><HelpCircle size={17}/></button><button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
       </div>
     </header>
-    <div className="workspace">
-      {sidebar && <aside className="sidebar">
-        <div className="sidebar-heading"><span>DOCUMENTS</span><button className="icon-btn small" onClick={createDocument} title="New document"><FilePlus size={16}/></button></div>
-        <div className="doc-list">{docs.map(doc => <button key={doc.id} className={`doc-item ${doc.id === activeId ? 'active' : ''}`} onClick={() => openDocument(doc)}><span className="doc-dot"/><span>{doc.title}</span></button>)}</div>
-        <div className="sidebar-bottom"><span>Stored on this device</span><span>LOCAL FIRST</span></div>
-      </aside>}
+    <div className="workspace editor-workspace">
       <section className="editor-area">
         <div className="document-bar">
-          <button className="icon-btn small" title="Toggle documents" onClick={() => setSidebar(!sidebar)}>{sidebar ? <PanelLeftClose size={16}/> : <PanelLeftOpen size={16}/>}</button>
           <input className="document-title" value={title} onChange={e => void rename(e.target.value)} aria-label="Document title"/>
           <div className="document-actions">
             <button className="text-btn" onClick={() => setSearchOpen(!searchOpen)}><Search size={15}/> Find</button>
             <button className="text-btn" onClick={() => fileRef.current?.click()}><Upload size={15}/> Open</button>
-            <button className="text-btn" onClick={() => exportDocx()}><Download size={15}/> DOCX</button>
+            <button className="text-btn" onClick={() => void exportDocx()}><Download size={15}/> DOCX</button>
             <button className="text-btn" onClick={exportText}>TXT</button>
             <button className="text-btn" onClick={exportHtml}>HTML</button>
             <input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/>
           </div>
         </div>
-        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace selection</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
+        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace</button><button className="text-btn" onClick={replaceAll}>Replace all</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
         <div className="toolbar">
-          <button onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
+          <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
+          <select aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
+          <select aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
+          <span className="tool-separator"/>
+          <button data-tour="editor-format" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
           <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'selected' : ''} title="Italic"><Italic size={17}/></button>
           <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'selected' : ''} title="Underline"><UnderlineIcon size={17}/></button>
           <span className="tool-separator"/>
@@ -264,15 +390,21 @@ export default function App() {
           <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo"><Undo2 size={17}/></button>
           <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
           <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} title="Insert table"><TableIcon size={17}/></button>
-          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button>
-          <button onClick={addLink} title="Insert link"><LinkIcon size={17}/></button>
+          <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
+          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/*" hidden onChange={e => void insertImageFile(e.target.files?.[0])}/>
+          <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
+          <span className="tool-separator"/>
+          <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
+          <button onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={16}/></button>
+          <label className="color-control" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setMark('textStyle', { color: e.target.value }).run()}/></label>
+          <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
-        <div className="page-scroll">
-          <article className="paper"><EditorContent editor={editor}/></article>
-        </div>
+        {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
+        <div className="table-tools"><span>Table</span><button title="Add row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>
+        <div className="page-scroll"><article className="paper"><EditorContent editor={editor}/></article></div>
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
       </section>
     </div>
+    {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
 }

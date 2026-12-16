@@ -1,0 +1,60 @@
+name: Manuscript Release
+
+on:
+  push:
+    tags:
+      - 'manuscript-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Release quality gates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/manuscript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm audit --audit-level=high
+      - run: npm run build
+
+  publish-windows:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/manuscript/src-tauri -> target
+      - name: Install frontend dependencies
+        working-directory: apps/manuscript
+        run: npm install
+      - name: Generate application icons
+        working-directory: apps/manuscript
+        run: npm run tauri:icons
+      - name: Build and attach Windows installer to draft release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/manuscript
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Skeyedier North Manuscript ${{ github.ref_name }}'
+          releaseBody: |
+            Windows installer for Skeyedier North Manuscript.
+
+            This release is a draft until the installer has been smoke-tested.
+          releaseDraft: true
+          prerelease: false
+          args: --bundles nsis
