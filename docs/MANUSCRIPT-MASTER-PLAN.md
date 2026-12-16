@@ -121,6 +121,8 @@ Do not skip ahead. Each phase must pass its exit gate before the next begins. Wo
 - [ ] Cross-paragraph and cross-formatting-run replacement.
 - [ ] Complete shortcut reference.
 - [ ] User-configurable keyboard shortcuts.
+- [ ] Built-in spellcheck with language selection and personal dictionary (browser-native spellcheck alone does not count).
+- [ ] Grammar/style assistance with explicit offline/privacy behaviour, or clearly documented exclusion if it cannot be delivered reliably without a service.
 - [ ] Templates.
 - [ ] Named paragraph/character styles.
 - [ ] Create, modify and manage styles with inheritance.
