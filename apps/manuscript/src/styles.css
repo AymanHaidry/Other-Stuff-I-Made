@@ -512,3 +512,56 @@
   .settings-grid { gap: 12px; }
 }
 .page-scroll:has(.rm-page) .paper::before { display: none; }
+
+
+/* Final interface finish: one quiet, consistent surface language */
+.editor-topbar {
+  background: rgba(255,255,255,.94);
+  border-bottom-color: rgba(30,30,35,.07);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.document-bar {
+  background: rgba(255,255,255,.96);
+  border-bottom-color: rgba(30,30,35,.07);
+}
+.document-title {
+  border-radius: 6px;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+.document-title:focus { background: #f5f5f6; }
+.document-actions .text-btn { padding-inline: 10px; }
+.document-actions .text-btn:hover { background: #f1f1f3; }
+.toolbar {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 0 16px;
+  background: rgba(250,250,251,.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(30,30,35,.07);
+}
+.toolbar button {
+  min-width: 32px;
+  height: 31px;
+  border-radius: 7px;
+  color: #55565b;
+  transition: background-color 220ms ease, color 220ms ease, transform 300ms var(--motion-ease, cubic-bezier(.22,1,.36,1));
+}
+.toolbar button:hover:not(:disabled) { background: #ededf0; color: #171719; }
+.toolbar button.selected { background: #e7e7ea; color: #171719; }
+.tool-separator { background: #e2e2e5; margin-inline: 7px; }
+.page-scroll { scroll-behavior: smooth; }
+.page-scroll::-webkit-scrollbar { width: 10px; }
+.page-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 10px; background: rgba(90,90,100,.22); background-clip: padding-box; }
+.settings-note { margin: 15px 0 0; color: #898990; font-size: 11px; line-height: 1.6; }
+.dark .editor-topbar,.dark .document-bar { background: rgba(32,32,35,.96); border-color: #38383b; }
+.dark .document-title:focus { background: #2c2c30; }
+.dark .document-actions .text-btn:hover,.dark .toolbar button:hover:not(:disabled) { background: #38383c; color: #fff; }
+.dark .toolbar { background: rgba(34,34,37,.96); border-color: #38383b; }
+.dark .toolbar button.selected { background: #45454a; color: #fff; }
+.dark .tool-separator { background: #4a4a4e; }
+.dark .settings-note { color: #aaa; }
+@media (prefers-reduced-motion: reduce) {
+  .page-scroll { scroll-behavior: auto; }
+}
