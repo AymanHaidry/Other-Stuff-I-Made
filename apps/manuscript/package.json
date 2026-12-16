@@ -34,7 +34,8 @@
     "@tiptap/extension-highlight": "^3.0.9",
     "@tiptap/extension-text-align": "^3.0.9",
     "@tiptap/extension-subscript": "^3.0.9",
-    "@tiptap/extension-superscript": "^3.0.9"
+    "@tiptap/extension-superscript": "^3.0.9",
+    "@tiptap/extension-font-family": "^3.0.9"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
