@@ -33,6 +33,22 @@ describe('Manuscript local document store', () => {
     expect(stored?.updatedAt).toBeGreaterThanOrEqual(now);
   });
 
+  it('persists page colour as document metadata', async () => {
+    const now = Date.now();
+    await saveDocument({
+      id: 'document-page-colour',
+      title: 'Coloured paper',
+      content: '<p>Readable on ivory.</p>',
+      pageColor: '#f7f1e3',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(db.documents.get('document-page-colour')).resolves.toMatchObject({
+      pageColor: '#f7f1e3',
+    });
+  });
+
   it('normalises an empty title without losing content', async () => {
     const now = Date.now();
     await saveDocument({
