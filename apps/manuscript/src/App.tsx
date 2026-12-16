@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Extension } from '@tiptap/core';
-import { TextStyle } from '@tiptap/extension-text-style';
-import FontFamily from '@tiptap/extension-font-family';
-import Color from '@tiptap/extension-color';
+import { Extension, Mark } from '@tiptap/core';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Subscript from '@tiptap/extension-subscript';
@@ -22,7 +19,22 @@ import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, Lis
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
 const FONT_FAMILIES = ['Arial','Helvetica Neue','Avenir Next','Menlo','Monaco','Optima','Baskerville','Futura','Didot','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
-const RichTextStyle = TextStyle.extend({ addAttributes() { return { fontSize: { default: null, parseHTML: (element: HTMLElement) => element.style.fontSize || null, renderHTML: (attrs: { fontSize?: string | null }) => attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {} } }; } });
+const RichTextStyle = Mark.create({
+ name:'textStyle',
+ inclusive:false,
+ addAttributes(){return {
+  fontFamily:{default:null,parseHTML:(element:HTMLElement)=>element.style.fontFamily||null},
+  fontSize:{default:null,parseHTML:(element:HTMLElement)=>element.style.fontSize||null},
+  color:{default:null,parseHTML:(element:HTMLElement)=>element.style.color||null},
+  backgroundColor:{default:null,parseHTML:(element:HTMLElement)=>element.style.backgroundColor||null}
+ };},
+ parseHTML(){return [{tag:'span[style]'}];},
+ renderHTML({mark,HTMLAttributes}){
+  const a=mark.attrs as {fontFamily?:string|null;fontSize?:string|null;color?:string|null;backgroundColor?:string|null};
+  const styles=[a.fontFamily?'font-family:'+a.fontFamily:'',a.fontSize?'font-size:'+a.fontSize:'',a.color?'color:'+a.color:'',a.backgroundColor?'background-color:'+a.backgroundColor:''].filter(Boolean).join(';');
+  return ['span',{...HTMLAttributes,style:styles},0];
+ }
+});
 const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
 const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
 const TUTORIAL_STEPS = [
@@ -74,7 +86,7 @@ export default function App() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit, Underline, RichTextStyle, FontFamily.configure({ types: ['textStyle'] }), Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
+      StarterKit, Underline, RichTextStyle, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
       Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
       TablePlus.configure({
@@ -310,7 +322,7 @@ export default function App() {
   const addLink = setLink;
   const applyFontFamily = (value: string) => {
     setFontFamily(value);
-    editor?.chain().focus().setFontFamily(value).run();
+    editor?.chain().focus().setMark('textStyle', { fontFamily: value }).run();
   };
   const applyFontSize = (value: string) => {
     setFontSize(value);
@@ -384,7 +396,7 @@ export default function App() {
           <span className="tool-separator"/>
           <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
           <button onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={16}/></button>
-          <label className="color-control" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setColor(e.target.value).run()}/></label>
+          <label className="color-control" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setMark('textStyle', { color: e.target.value }).run()}/></label>
           <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
