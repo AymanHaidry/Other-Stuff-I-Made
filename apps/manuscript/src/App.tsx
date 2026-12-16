@@ -48,6 +48,15 @@ const LineHeight = Extension.create({
  name:'lineHeight',
  addGlobalAttributes(){return [{types:['paragraph','heading'],attributes:{lineHeight:{default:null,parseHTML:element=>(element as HTMLElement).style.lineHeight||null,renderHTML:attributes=>attributes.lineHeight?{style:`line-height: ${attributes.lineHeight}`}:{}}}}];}
 });
+const ConfigurableTable = TablePlus.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      tableStyle: { default: 'grid', parseHTML: element => (element as HTMLElement).getAttribute('data-table-style') || 'grid', renderHTML: attrs => ({ 'data-table-style': attrs.tableStyle }) },
+      tableWidth: { default: '100%', parseHTML: element => (element as HTMLElement).style.width || '100%', renderHTML: attrs => ({ style: `width:${attrs.tableWidth};max-width:100%` }) },
+    };
+  },
+});
 const makeId = () => crypto.randomUUID();
 const download = (name: string, content: BlobPart, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -115,7 +124,7 @@ export default function App() {
           };
         },
       }).configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
-      TablePlus.configure({
+      ConfigurableTable.configure({
         resizable: true,
         resizeHandleStyle: {
           background: '#a1a1a6',
@@ -366,8 +375,12 @@ export default function App() {
   };
   const insertTable = () => { setTableRows(3); setTableCols(3); setTableHeader(true); setTableStyle('grid'); setTableWidth('100%'); setTableDialogOpen(true); };
   const confirmInsertTable = () => {
-    editor?.chain().focus().insertTable({ rows: Math.max(1, Math.min(30, tableRows)), cols: Math.max(1, Math.min(12, tableCols)), withHeaderRow: tableHeader }).run();
-    window.setTimeout(() => editor?.chain().focus().updateAttributes('table', { tableStyle, tableWidth }).run(), 0);
+    if (editor?.isActive('table')) {
+      editor.chain().focus().updateAttributes('table', { tableStyle, tableWidth }).run();
+    } else {
+      editor?.chain().focus().insertTable({ rows: Math.max(1, Math.min(30, tableRows)), cols: Math.max(1, Math.min(12, tableCols)), withHeaderRow: tableHeader }).run();
+      window.setTimeout(() => editor?.chain().focus().updateAttributes('table', { tableStyle, tableWidth }).run(), 0);
+    }
     setTableDialogOpen(false);
   };
   const configureCurrentTable = () => {
@@ -504,7 +517,7 @@ export default function App() {
           <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
           <span className="tool-separator"/>
           <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
-          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/ >
+          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/>
           <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
           <span className="tool-separator"/>
           <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
