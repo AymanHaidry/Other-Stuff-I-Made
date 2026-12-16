@@ -56,7 +56,44 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   const savedDocument = page.getByRole('button', { name: /Browser regression draft/ });
   await expect(savedDocument).toBeVisible({ timeout: 10_000 });
   await savedDocument.click();
-  await expect(page.locator('.ProseMirror')).toContainText('Autosave survives a browser reload.');
-  await expect(page.locator('.ProseMirror table')).toHaveCount(1);
-  await expect(page.locator('.ProseMirror img')).toHaveCount(1);
+  const reopenedEditor = page.locator('.ProseMirror');
+  await expect(reopenedEditor).toContainText('Autosave survives a browser reload.');
+  await expect(reopenedEditor.locator('table')).toHaveCount(1);
+  await expect(reopenedEditor.locator('img')).toHaveCount(1);
+
+  // Core editor regressions: word count, replace, undo and redo.
+  await expect(page.locator('footer.statusbar')).toContainText(/\\d+ words/);
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.getByPlaceholder('Find').fill('Autosave');
+  await page.getByPlaceholder('Replace with').fill('Recovered');
+  await page.getByRole('button', { name: 'Replace all' }).click();
+  await expect(reopenedEditor).toContainText('Recovered');
+  await reopenedEditor.click();
+  await reopenedEditor.press('Control+z');
+  await expect(reopenedEditor).toContainText('Autosave');
+  await reopenedEditor.press('Control+Shift+z');
+  await expect(reopenedEditor).toContainText('Recovered');
+
+  // Export must produce a real downloadable file.
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'TXT', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\\.txt$/i);
+
+  // Import creates a new local document and restores the editor view.
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const importInput = page.locator('input[type="file"][accept=".docx,.html,.htm,.txt"]');
+  await importInput.setInputFiles({
+    name: 'Imported note.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<p>Imported document content.</p>'),
+  });
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Imported note');
+  await expect(page.locator('.ProseMirror')).toContainText('Imported document content.');
+  await expect(page.locator('.page-scroll .paper')).toBeVisible();
+  await expect(page.locator('footer.statusbar')).toContainText('A4');
+
+  // Explicitly verify the editor's Documents control returns to the library.
+  await page.getByRole('button', { name: 'Documents' }).click();
+  await expect(page.getByRole('heading', { name: 'Good writing starts here.' })).toBeVisible();
 });
