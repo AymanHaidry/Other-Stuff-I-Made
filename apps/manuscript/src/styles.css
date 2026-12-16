@@ -510,5 +510,5 @@
   .settings-dialog footer { flex-wrap: wrap; }
   .settings-dialog footer .text-btn { flex-basis: 100%; }
   .settings-grid { gap: 12px; }
-  .element-context-menu { position: fixed; }
 }
+.page-scroll:has(.rm-page) .paper::before { display: none; }
