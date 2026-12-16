@@ -459,7 +459,18 @@ export default function App() {
     setFontSize(value);
     editor?.chain().focus().setMark('textStyle', { fontSize: value }).run();
   };
-  const returnToLibrary = async () => { await flushSave(); setScreen('library'); };
+  const returnToLibrary = async () => {
+    await flushSave();
+    // Editor-only overlays must never survive navigation into the document library.
+    setTableDialogOpen(false);
+    setImageDialogOpen(false);
+    setWatermarkOpen(false);
+    setContextMenu(null);
+    setEmojiOpen(false);
+    setTutorialStep(null);
+    imageSelectionRef.current = null;
+    setScreen('library');
+  };
   const wordCount = (editor?.getText().match(/\S+/g) ?? []).length;
   const charCount = editor?.getText().length ?? 0;
 
