@@ -62,7 +62,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
 
   // Core editor regressions: word count, replace, undo and redo.
-  await expect(page.locator('footer.statusbar')).toContainText(/\\d+ words/);
+  await expect(page.locator('footer.statusbar')).toContainText(/\d+ words/);
   await page.getByRole('button', { name: 'Find' }).click();
   await page.getByPlaceholder('Find').fill('Autosave');
   await page.getByPlaceholder('Replace with').fill('Recovered');
