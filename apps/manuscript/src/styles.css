@@ -111,3 +111,170 @@
 .dark .table-tools{background:#202023}.dark .table-tools button{color:#ccc}
 .dark .color-control{border-color:#444;color:#ddd}.dark .toolbar select{background:#29292c;border-color:#444;color:#eee}
 @media(max-width:700px){.table-tools{overflow-x:auto;padding:0 7px;gap:3px}.table-tools>span{display:none}.toolbar select{flex:none;max-width:120px}.emoji-popover{right:8px;top:135px}.library-search{margin:-25px 0 28px}.library-help{align-items:flex-start;flex-direction:column;gap:12px}}
+
+
+/* Calm motion system — quiet, tactile, and deliberately unhurried */
+:root {
+  --motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --motion-soft: cubic-bezier(.2, .75, .25, 1);
+  --motion-fast: 180ms;
+  --motion-medium: 420ms;
+  --motion-slow: 760ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .library-screen {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .library-screen::before,
+  .library-screen::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 50%;
+    opacity: .22;
+    transform: translate3d(0,0,0);
+  }
+  .library-screen::before {
+    width: min(64vw, 760px);
+    height: min(64vw, 760px);
+    top: -34%;
+    right: -24%;
+    background: radial-gradient(circle, rgba(214,226,244,.34) 0%, rgba(231,237,246,.12) 42%, transparent 72%);
+    animation: manuscript-tide-a 34s var(--motion-soft) infinite alternate;
+  }
+  .library-screen::after {
+    width: min(52vw, 620px);
+    height: min(52vw, 620px);
+    left: -24%;
+    bottom: -38%;
+    background: radial-gradient(circle, rgba(226,231,239,.28) 0%, rgba(239,241,245,.1) 46%, transparent 72%);
+    animation: manuscript-tide-b 42s var(--motion-soft) infinite alternate;
+  }
+  .library-header,
+  .library-intro,
+  .library-actions,
+  .library-section-head,
+  .library-search,
+  .library-grid,
+  .library-help {
+    animation: manuscript-arrive var(--motion-slow) var(--motion-ease) both;
+  }
+  .library-intro { animation-delay: 45ms; }
+  .library-actions { animation-delay: 105ms; }
+  .library-section-head { animation-delay: 145ms; }
+  .library-search { animation-delay: 175ms; }
+  .library-grid { animation-delay: 205ms; }
+  .library-help { animation-delay: 260ms; }
+  .library-doc {
+    transition: transform 520ms var(--motion-ease), opacity 420ms var(--motion-soft);
+    will-change: transform;
+  }
+  .library-doc:nth-child(2n) { transition-delay: 35ms; }
+  .library-doc:nth-child(3n) { transition-delay: 65ms; }
+  .doc-preview {
+    transition: transform 560ms var(--motion-ease), border-color 300ms ease, box-shadow 560ms var(--motion-ease), background-color 300ms ease;
+  }
+  .library-doc:hover .doc-preview {
+    transform: translateY(-4px) scale(1.008);
+    box-shadow: 0 12px 28px rgba(24,32,48,.055);
+  }
+  .library-doc:active .doc-preview {
+    transform: translateY(-1px) scale(.995);
+    transition-duration: 140ms;
+  }
+  .primary-action,
+  .secondary-action,
+  .text-btn,
+  .icon-btn,
+  .back-library,
+  .toolbar button,
+  .table-tools button,
+  .toolbar select,
+  .document-title,
+  .library-search {
+    transition:
+      color var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      box-shadow 320ms var(--motion-ease),
+      transform 320ms var(--motion-ease);
+  }
+  .primary-action:hover,
+  .secondary-action:hover { transform: translateY(-1px); }
+  .primary-action:active,
+  .secondary-action:active { transform: translateY(0) scale(.985); transition-duration: 120ms; }
+  .icon-btn:hover,
+  .toolbar button:hover:not(:disabled),
+  .table-tools button:hover:not(:disabled) { transform: translateY(-1px); }
+  .icon-btn:active,
+  .toolbar button:active:not(:disabled),
+  .table-tools button:active:not(:disabled) { transform: scale(.94); transition-duration: 110ms; }
+  .editor-topbar,
+  .document-bar,
+  .toolbar,
+  .table-tools,
+  .statusbar {
+    animation: manuscript-bar-in 560ms var(--motion-ease) both;
+  }
+  .document-bar { animation-delay: 35ms; }
+  .toolbar { animation-delay: 70ms; }
+  .table-tools { animation-delay: 95ms; }
+  .page-scroll { animation: manuscript-canvas-in 720ms var(--motion-ease) both; }
+  .rm-with-pagination .rm-page {
+    animation: manuscript-page-in 680ms var(--motion-ease) both;
+    transform-origin: 50% 12%;
+  }
+  .rm-with-pagination .rm-page:nth-child(2) { animation-delay: 55ms; }
+  .rm-with-pagination .rm-page:nth-child(3) { animation-delay: 95ms; }
+  .manuscript-content:focus { transition: color 260ms ease; }
+  .save-state { transition: color 280ms ease, opacity 280ms ease; }
+  .tutorial-backdrop { animation: manuscript-fade-in 260ms ease both; }
+  .tutorial-card { animation: manuscript-dialog-in 420ms var(--motion-ease) both; }
+  .emoji-popover { animation: manuscript-dialog-in 280ms var(--motion-ease) both; transform-origin: top right; }
+  .findbar { animation: manuscript-bar-in 300ms var(--motion-ease) both; }
+  .focus-mode .top-actions { transition: opacity 500ms ease; }
+}
+@keyframes manuscript-arrive {
+  from { opacity: 0; transform: translate3d(0, 13px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes manuscript-bar-in {
+  from { opacity: 0; transform: translate3d(0, -7px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes manuscript-canvas-in {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
+@keyframes manuscript-page-in {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.996); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes manuscript-dialog-in {
+  from { opacity: 0; transform: translate3d(0, 9px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes manuscript-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes manuscript-tide-a {
+  from { transform: translate3d(0,0,0) scale(1); opacity: .16; }
+  to { transform: translate3d(-3%,5%,0) scale(1.08); opacity: .3; }
+}
+@keyframes manuscript-tide-b {
+  from { transform: translate3d(0,0,0) scale(1.02); opacity: .13; }
+  to { transform: translate3d(4%,-4%,0) scale(.96); opacity: .25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .library-screen::before { width: 88vw; height: 88vw; opacity: .16; }
+  .library-screen::after { width: 70vw; height: 70vw; opacity: .12; }
+}
