@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mark } from '@tiptap/core';
+import { Extension } from '@tiptap/core';
+import TextStyle from '@tiptap/extension-text-style';
+import FontFamily from '@tiptap/extension-font-family';
+import Color from '@tiptap/extension-color';
+import Highlight from '@tiptap/extension-highlight';
+import TextAlign from '@tiptap/extension-text-align';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -11,21 +18,23 @@ import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 import { createDocxBlob } from './lib/docx-export';
-import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
-const TextStyle = Mark.create({
-  name: 'textStyle',
-  inclusive: false,
-  addAttributes() { return {
-    fontFamily: { default: null, parseHTML: element => (element as HTMLElement).style.fontFamily || null, renderHTML: attrs => attrs.fontFamily ? { style: `font-family: ${attrs.fontFamily}` } : {} },
-    fontSize: { default: null, parseHTML: element => (element as HTMLElement).style.fontSize || null, renderHTML: attrs => attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {} },
-  }; },
-  parseHTML() { return [{ tag: 'span[style]' }]; },
-  renderHTML({ HTMLAttributes }) { return ['span', HTMLAttributes, 0]; },
+const FONT_FAMILIES = ['Arial','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
+const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
+const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
+const TUTORIAL_STEPS = [
+ {target:'library-new',title:'Create your first document',body:'Start with a blank page. Your document is saved on this device as you write.'},
+ {target:'editor-font',title:'Choose your typeface',body:'Pick from common Windows, macOS and web-safe font families. A font appears only if it is installed on this device.'},
+ {target:'editor-format',title:'Format as you write',body:'Use emphasis, headings, lists, alignment, highlighting and text colour without leaving the page.'},
+ {target:'editor-insert',title:'Build beyond paragraphs',body:'Insert images, links, emoji and tables. Table tools let you expand or remove rows and columns.'},
+ {target:'editor-save',title:'Your work stays yours',body:'Manuscript autosaves locally. Export important documents regularly; device storage is not a cloud backup.'}
+];
+const LineHeight = Extension.create({
+ name:'lineHeight',
+ addGlobalAttributes(){return [{types:['paragraph','heading'],attributes:{lineHeight:{default:null,parseHTML:element=>(element as HTMLElement).style.lineHeight||null,renderHTML:attributes=>attributes.lineHeight?{style:`line-height: ${attributes.lineHeight}`}:{}}}}];}
 });
-const FONT_FAMILIES = ['Arial', 'Calibri', 'Cambria', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New'];
-const FONT_SIZES = ['8pt','9pt','10pt','11pt','12pt','14pt','16pt','18pt','20pt','24pt','28pt','36pt','48pt','72pt'];
 const makeId = () => crypto.randomUUID();
 const download = (name: string, content: BlobPart, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -46,6 +55,10 @@ export default function App() {
   const [screen, setScreen] = useState<'library' | 'editor'>('library');
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
+  const [docFilter, setDocFilter] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
+  const imageRef = useRef<HTMLInputElement>(null);
   const [sidebar, setSidebar] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -60,7 +73,8 @@ export default function App() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit, Underline, TextStyle, Link.configure({ openOnClick: false, autolink: true }),
+      StarterKit, Underline, TextStyle, FontFamily.configure({ types: ['textStyle'] }), Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
+      Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
       TablePlus.configure({
         resizable: true,
@@ -92,6 +106,14 @@ export default function App() {
   });
 
   const active = useMemo(() => docs.find(d => d.id === activeId), [docs, activeId]);
+  const visibleDocs = useMemo(() => docs.filter(d => d.title.toLocaleLowerCase().includes(docFilter.toLocaleLowerCase())), [docs, docFilter]);
+  useEffect(() => {
+    if (tutorialStep === null) return;
+    const target = document.querySelector<HTMLElement>(`[data-tour="${TUTORIAL_STEPS[tutorialStep]?.target}"]`);
+    target?.scrollIntoView({ behavior:'smooth', block:'center', inline:'center' });
+    target?.classList.add('tour-highlight');
+    return () => target?.classList.remove('tour-highlight');
+  }, [tutorialStep, screen]);
   const persist = useCallback(async (html: string, nextTitle = titleRef.current) => {
     const id = activeIdRef.current;
     if (!id) return;
@@ -235,12 +257,31 @@ export default function App() {
     const { from, to } = editor.state.selection;
     if (from !== to) editor.chain().focus().insertContent(replace).run();
   };
-  const addImage = () => {
-    const url = window.prompt('Image URL'); if (url) editor?.chain().focus().setImage({ src: url }).run();
+  const addImage = () => imageRef.current?.click();
+  const insertImageFile = async (file?: File) => {
+    if (!file || !editor) return;
+    if (!file.type.startsWith('image/')) { alert('Choose an image file.'); return; }
+    if (file.size > 8 * 1024 * 1024) { alert('Please choose an image smaller than 8 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run(); };
+    reader.readAsDataURL(file);
   };
-  const addLink = () => {
-    const url = window.prompt('Link URL'); if (url) editor?.chain().focus().setLink({ href: url }).run();
+  const insertEmoji = (emoji: string) => { editor?.chain().focus().insertContent(emoji).run(); setEmojiOpen(false); };
+  const insertTable = () => {
+    const rows = Math.max(1, Math.min(20, Number(window.prompt('Number of rows', '3')) || 3));
+    const cols = Math.max(1, Math.min(12, Number(window.prompt('Number of columns', '3')) || 3));
+    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
   };
+  const setLink = () => {
+    const previous = editor?.getAttributes('link').href as string | undefined;
+    const url = window.prompt('Enter a web address', previous || 'https://');
+    if (url === null) return;
+    if (!url.trim()) { editor?.chain().focus().unsetLink().run(); return; }
+    const normalized = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
+    editor?.chain().focus().setLink({ href: normalized, target: '_blank', rel: 'noopener noreferrer' }).run();
+  };
+  const applyLineHeight = (value: string) => editor?.chain().focus().updateAttributes('paragraph', { lineHeight: value }).run();
+  const addLink = setLink;
   const applyFontFamily = (value: string) => {
     setFontFamily(value);
     editor?.chain().focus().setMark('textStyle', { fontFamily: value }).run();
@@ -261,10 +302,11 @@ export default function App() {
     </header>
     <section className="library-content">
       <div className="library-intro"><p className="eyebrow">YOUR WORKSPACE</p><h1>Good writing starts here.</h1><p>Your documents, ready when you are.</p></div>
-      <div className="library-actions"><button className="primary-action" onClick={() => void createDocument()}><FilePlus size={17}/> New document</button><button className="secondary-action" onClick={() => fileRef.current?.click()}><Upload size={16}/> Open a file</button><input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/></div>
+      <div className="library-actions"><button data-tour="library-new" className="primary-action" onClick={() => void createDocument()}><FilePlus size={17}/> New document</button><button className="secondary-action" onClick={() => fileRef.current?.click()}><Upload size={16}/> Open a file</button><input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/></div>
       <div className="library-section-head"><h2>Recent documents</h2><span>{docs.length} {docs.length === 1 ? 'document' : 'documents'}</span></div>
-      {docs.length ? <div className="library-grid">{docs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
-      <p className="library-footnote">Stored on this device · Works offline</p>
+      <div className="library-search"><Search size={15}/><input aria-label="Search documents" placeholder="Search your documents" value={docFilter} onChange={e => setDocFilter(e.target.value)}/></div>
+      {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
+      <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
     </section>
   </main>;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
@@ -272,7 +314,7 @@ export default function App() {
       <div className="editor-brand"><button className="back-library" onClick={() => void returnToLibrary()} title="Back to documents"><PanelLeftOpen size={16}/><span>Documents</span></button><i>/</i><strong>Manuscript</strong></div>
       <div className="top-actions">
         <span className={`save-state ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'offline' ? 'Offline · saved locally' : saved === 'error' ? 'Save failed' : 'Saved'}</span>
-        <button className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
+        <button data-tour="editor-save" className="icon-btn" title="Focus mode" onClick={() => setFocus(!focus)}><Focus size={17}/></button>
         <button className="icon-btn" title="Toggle appearance" onClick={() => setDark(!dark)}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <button className="icon-btn" title="Print / PDF" onClick={() => window.print()}><Printer size={17}/></button>
       </div>
@@ -292,10 +334,10 @@ export default function App() {
         </div>
         {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace selection</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
         <div className="toolbar">
-          <select aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
+          <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
           <select aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
           <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
+          <button data-tour="editor-format" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
           <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'selected' : ''} title="Italic"><Italic size={17}/></button>
           <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'selected' : ''} title="Underline"><UnderlineIcon size={17}/></button>
           <span className="tool-separator"/>
@@ -308,13 +350,21 @@ export default function App() {
           <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo"><Undo2 size={17}/></button>
           <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
           <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} title="Insert table"><TableIcon size={17}/></button>
-          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button>
-          <button onClick={addLink} title="Insert link"><LinkIcon size={17}/></button>
+          <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
+          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/*" hidden onChange={e => void insertImageFile(e.target.files?.[0])}/>
+          <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
+          <span className="tool-separator"/>
+          <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
+          <button onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={16}/></button>
+          <label className="color-control" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setColor(e.target.value).run()}/></label>
+          <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
+        {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
+        <div className="table-tools"><span>Table</span><button title="Add row" onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>
         <div className="page-scroll"><article className="paper"><EditorContent editor={editor}/></article></div>
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
       </section>
     </div>
+    {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
 }
