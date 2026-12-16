@@ -17,6 +17,12 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(tableDialog).toBeVisible();
   await tableDialog.getByRole('button', { name: /Insert table/i }).click();
   await expect(editor.locator('table')).toHaveCount(1);
+  await editor.locator('th, td').first().click();
+  await page.getByTitle('Table settings').click();
+  const tableSettings = page.getByRole('dialog', { name: 'Table settings' });
+  await expect(tableSettings).toBeVisible();
+  await tableSettings.getByRole('button', { name: 'Apply settings' }).click();
+  await expect(tableSettings).toHaveCount(0);
 
   // Image dialog is exercised through a real file selection, not by rendering a stub.
   await page.getByTitle('Insert image').click();
