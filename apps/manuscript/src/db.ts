@@ -4,6 +4,7 @@ export type ManuscriptDocument = {
   id: string;
   title: string;
   content: string;
+  pageColor?: string;
   updatedAt: number;
   createdAt: number;
 };
