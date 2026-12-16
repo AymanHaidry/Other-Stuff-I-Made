@@ -341,7 +341,7 @@ export default function App() {
     if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) { alert('Choose a PNG, JPEG, WebP or GIF image.'); return; }
     if (file.size > 12 * 1024 * 1024) { alert('Please choose an image smaller than 12 MB.'); return; }
     try {
-      let imageBlob = file;
+      let imageBlob: Blob = file;
       if (file.type !== 'image/gif') {
         const bitmap = await createImageBitmap(file);
         const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
@@ -428,11 +428,6 @@ export default function App() {
     setContextMenu({ x: Math.max(8,x), y: Math.max(8,y), type: image ? 'image' : table ? 'table' : 'text' });
   };
   const insertEmoji = (emoji: string) => { editor?.chain().focus().insertContent(emoji).run(); setEmojiOpen(false); };
-  const insertTable = () => {
-    const rows = Math.max(1, Math.min(20, Number(window.prompt('Number of rows', '3')) || 3));
-    const cols = Math.max(1, Math.min(12, Number(window.prompt('Number of columns', '3')) || 3));
-    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
-  };
   const setLink = () => {
     const previous = editor?.getAttributes('link').href as string | undefined;
     const url = window.prompt('Enter a web address', previous || 'https://');
