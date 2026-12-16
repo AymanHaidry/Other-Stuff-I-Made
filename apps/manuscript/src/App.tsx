@@ -91,6 +91,9 @@ export default function App() {
   const [imageAlignment, setImageAlignment] = useState('center');
   const [imageAlt, setImageAlt] = useState('');
   const [watermarkOpen, setWatermarkOpen] = useState(false);
+  const [pageDesignOpen, setPageDesignOpen] = useState(false);
+  const [pageColor, setPageColor] = useState('#ffffff');
+  const pageColorRef = useRef('#ffffff');
   const [watermarkText, setWatermarkText] = useState(() => localStorage.getItem('manuscript-watermark-text') || '');
   const [watermarkOpacity, setWatermarkOpacity] = useState(() => Number(localStorage.getItem('manuscript-watermark-opacity') || '0.12'));
   const [watermarkColor, setWatermarkColor] = useState(() => localStorage.getItem('manuscript-watermark-color') || '#9a9a9a');
@@ -162,13 +165,13 @@ export default function App() {
     target?.classList.add('tour-highlight');
     return () => target?.classList.remove('tour-highlight');
   }, [tutorialStep, screen]);
-  const persist = useCallback(async (html: string, nextTitle = titleRef.current) => {
+  const persist = useCallback(async (html: string, nextTitle = titleRef.current, nextPageColor = pageColorRef.current) => {
     const id = activeIdRef.current;
     if (!id) return;
     saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
       const now = Date.now();
       const previous = await db.documents.get(id);
-      await saveDocument({ id, title: nextTitle, content: html, createdAt: previous?.createdAt ?? now, updatedAt: now });
+      await saveDocument({ id, title: nextTitle, content: html, pageColor: nextPageColor, createdAt: previous?.createdAt ?? now, updatedAt: now });
       if (activeIdRef.current === id) {
         setSaved(navigator.onLine ? 'saved' : 'offline');
         setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
@@ -181,7 +184,7 @@ export default function App() {
   const flushSave = useCallback(async () => {
     window.clearTimeout(saveTimer.current);
     if (!editor || !activeIdRef.current) return;
-    await persist(editor.getHTML(), titleRef.current);
+    await persist(editor.getHTML(), titleRef.current, pageColorRef.current);
   }, [editor, persist]);
 
   useEffect(() => {
@@ -212,6 +215,8 @@ export default function App() {
     if (editor.getHTML() !== active.content) editor.commands.setContent(active.content, { emitUpdate: false });
     titleRef.current = active.title;
     setTitle(active.title);
+    pageColorRef.current = active.pageColor || '#ffffff';
+    setPageColor(pageColorRef.current);
   }, [activeId]);
 
   useEffect(() => {
@@ -235,10 +240,12 @@ export default function App() {
   const createDocument = async () => {
     await flushSave();
     const now = Date.now();
-    const doc = { id: makeId(), title: 'Untitled document', content: starter, createdAt: now, updatedAt: now };
+    const doc = { id: makeId(), title: 'Untitled document', content: starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
     await saveDocument(doc);
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
+    pageColorRef.current = doc.pageColor || '#ffffff';
+    setPageColor(pageColorRef.current);
     setScreen('editor');
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setActiveId(doc.id);
@@ -251,6 +258,8 @@ export default function App() {
     await flushSave();
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
+    pageColorRef.current = doc.pageColor || '#ffffff';
+    setPageColor(pageColorRef.current);
     setScreen('editor');
     setActiveId(doc.id);
     setTitle(doc.title);
@@ -282,10 +291,12 @@ export default function App() {
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
       await flushSave();
       const now = Date.now();
-      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, createdAt: now, updatedAt: now };
+      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
       await saveDocument(doc);
       activeIdRef.current = doc.id;
       titleRef.current = doc.title;
+      pageColorRef.current = doc.pageColor;
+      setPageColor(doc.pageColor);
       setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
       setScreen('editor');
       setActiveId(doc.id); setTitle(doc.title);
@@ -404,6 +415,11 @@ export default function App() {
     editor?.chain().focus().updateAttributes('image', { width: imageWidth, alignment: imageAlignment, alt: imageAlt }).run();
     setImageDialogOpen(false);
   };
+  const changePageColor = (value: string) => {
+    pageColorRef.current = value;
+    setPageColor(value);
+    if (activeIdRef.current && editor) void persist(editor.getHTML(), titleRef.current, value).catch(error => { console.error('Page colour save failed:', error); setSaved('error'); });
+  };
   const saveWatermark = () => {
     localStorage.setItem('manuscript-watermark-text', watermarkText);
     localStorage.setItem('manuscript-watermark-opacity', String(watermarkOpacity));
@@ -465,6 +481,7 @@ export default function App() {
     setTableDialogOpen(false);
     setImageDialogOpen(false);
     setWatermarkOpen(false);
+    setPageDesignOpen(false);
     setContextMenu(null);
     setEmojiOpen(false);
     setTutorialStep(null);
@@ -488,9 +505,6 @@ export default function App() {
       {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
       <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
     </section>
-    {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
-    {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
-    {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
     {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
@@ -510,7 +524,7 @@ export default function App() {
           <div className="document-actions">
             <button className="text-btn" onClick={() => setSearchOpen(!searchOpen)}><Search size={15}/> Find</button>
             <button className="text-btn" onClick={() => fileRef.current?.click()}><Upload size={15}/> Open</button>
-            <button className="text-btn" onClick={() => setWatermarkOpen(true)}><Settings2 size={15}/> Watermark</button>
+            <button className="text-btn" onClick={() => setPageDesignOpen(true)}><Palette size={15}/> Page design</button><button className="text-btn" onClick={() => setWatermarkOpen(true)}><Settings2 size={15}/> Watermark</button>
             <button className="text-btn" onClick={() => void exportDocx()}><Download size={15}/> DOCX</button>
             <button className="text-btn" onClick={exportText}>TXT</button>
             <button className="text-btn" onClick={exportHtml}>HTML</button>
@@ -549,7 +563,7 @@ export default function App() {
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
-          style={{'--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
+          style={{'--page-color': pageColor, '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
           {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
             {contextMenu.type === 'image' ? <>
@@ -571,6 +585,10 @@ export default function App() {
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
       </section>
     </div>
+    {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
+    {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
+    {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
+    {pageDesignOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setPageDesignOpen(false);}}><section className="settings-dialog page-design-dialog" role="dialog" aria-modal="true" aria-labelledby="page-design-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="page-design-title">Page colour</h2></div><button className="icon-btn" onClick={() => setPageDesignOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Choose a paper tone for this document. The setting is saved with the document on this device.</p><div className="page-colour-swatches">{[{name:'White',value:'#ffffff'},{name:'Warm white',value:'#fffdf7'},{name:'Ivory',value:'#f7f1e3'},{name:'Soft grey',value:'#f1f1ef'},{name:'Pale blue',value:'#eef4fb'},{name:'Pale green',value:'#eff5ed'},{name:'Pale rose',value:'#fbf0f1'},{name:'Pale yellow',value:'#fff8df'}].map(option=><button key={option.value} type="button" className={pageColor.toLowerCase()===option.value?'selected':''} onClick={()=>changePageColor(option.value)} aria-label={option.name} title={option.name} style={{'--swatch':option.value} as React.CSSProperties}><span/>{option.name}</button>)}</div><label className="settings-field page-custom-colour">Custom paper colour<input type="color" value={pageColor} onChange={e=>changePageColor(e.target.value)}/></label><footer><button className="secondary-action" onClick={()=>{changePageColor('#ffffff');setPageDesignOpen(false);}}>Reset to white</button><button className="primary-action" onClick={()=>setPageDesignOpen(false)}><Check size={15}/> Done</button></footer></section></div>}
     {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
 }
