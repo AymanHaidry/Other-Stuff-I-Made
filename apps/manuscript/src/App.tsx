@@ -15,7 +15,7 @@ import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 import { createDocxBlob } from './lib/docx-export';
-import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette } from 'lucide-react';
+import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette, Settings2, X, Check } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
 const FONT_FAMILIES = ['Arial','Helvetica Neue','Avenir Next','Menlo','Monaco','Optima','Baskerville','Futura','Didot','Arial Narrow','Arial Black','Aptos','Aptos Display','Calibri','Calibri Light','Cambria','Candara','Century Gothic','Comic Sans MS','Consolas','Constantia','Corbel','Courier New','Franklin Gothic Medium','Garamond','Georgia','Impact','Lucida Console','Lucida Sans Unicode','Palatino Linotype','Segoe UI','Segoe UI Light','Segoe UI Semibold','Tahoma','Times New Roman','Trebuchet MS','Verdana','Book Antiqua','Bookman Old Style','Goudy Old Style','Rockwell','Symbol','Webdings','Wingdings','system-ui','serif','sans-serif','monospace'];
@@ -48,6 +48,15 @@ const LineHeight = Extension.create({
  name:'lineHeight',
  addGlobalAttributes(){return [{types:['paragraph','heading'],attributes:{lineHeight:{default:null,parseHTML:element=>(element as HTMLElement).style.lineHeight||null,renderHTML:attributes=>attributes.lineHeight?{style:`line-height: ${attributes.lineHeight}`}:{}}}}];}
 });
+const ConfigurableTable = TablePlus.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      tableStyle: { default: 'grid', parseHTML: element => (element as HTMLElement).getAttribute('data-table-style') || 'grid', renderHTML: attrs => ({ 'data-table-style': attrs.tableStyle }) },
+      tableWidth: { default: '100%', parseHTML: element => (element as HTMLElement).style.width || '100%', renderHTML: attrs => ({ style: `width:${attrs.tableWidth};max-width:100%` }) },
+    };
+  },
+});
 const makeId = () => crypto.randomUUID();
 const download = (name: string, content: BlobPart, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -71,6 +80,24 @@ export default function App() {
   const [docFilter, setDocFilter] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
+  const [tableDialogOpen, setTableDialogOpen] = useState(false);
+  const [tableRows, setTableRows] = useState(3);
+  const [tableCols, setTableCols] = useState(3);
+  const [tableHeader, setTableHeader] = useState(true);
+  const [tableStyle, setTableStyle] = useState('grid');
+  const [tableWidth, setTableWidth] = useState('100%');
+  const [imageDialogOpen, setImageDialogOpen] = useState(false);
+  const [imageWidth, setImageWidth] = useState('70%');
+  const [imageAlignment, setImageAlignment] = useState('center');
+  const [imageAlt, setImageAlt] = useState('');
+  const [watermarkOpen, setWatermarkOpen] = useState(false);
+  const [watermarkText, setWatermarkText] = useState(() => localStorage.getItem('manuscript-watermark-text') || '');
+  const [watermarkOpacity, setWatermarkOpacity] = useState(() => Number(localStorage.getItem('manuscript-watermark-opacity') || '0.12'));
+  const [watermarkColor, setWatermarkColor] = useState(() => localStorage.getItem('manuscript-watermark-color') || '#9a9a9a');
+  const [watermarkSize, setWatermarkSize] = useState(() => Number(localStorage.getItem('manuscript-watermark-size') || '42'));
+  const [watermarkAngle, setWatermarkAngle] = useState(() => Number(localStorage.getItem('manuscript-watermark-angle') || '-32'));
+  const [contextMenu, setContextMenu] = useState<{x:number;y:number;type:'image'|'table'|'text'} | null>(null);
+  const imageSelectionRef = useRef<{from:number;to:number} | null>(null);
   const imageRef = useRef<HTMLInputElement>(null);
   const [sidebar, setSidebar] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -88,8 +115,16 @@ export default function App() {
     extensions: [
       StarterKit, Underline, RichTextStyle, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading','paragraph'] }), Subscript, Superscript, LineHeight,
       Link.configure({ openOnClick: false, autolink: true }),
-      Image.configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
-      TablePlus.configure({
+      Image.extend({
+        addAttributes() {
+          return {
+            ...this.parent?.(),
+            width: { default: '70%', parseHTML: element => (element as HTMLElement).style.width || '70%', renderHTML: attrs => ({ style: `width:${attrs.width};max-width:100%` }) },
+            alignment: { default: 'center', parseHTML: element => (element as HTMLElement).getAttribute('data-alignment') || 'center', renderHTML: attrs => ({ 'data-alignment': attrs.alignment }) },
+          };
+        },
+      }).configure({ allowBase64: true }), Placeholder.configure({ placeholder: 'Begin with a thought…' }),
+      ConfigurableTable.configure({
         resizable: true,
         resizeHandleStyle: {
           background: '#a1a1a6',
@@ -295,21 +330,117 @@ export default function App() {
     const { from, to } = editor.state.selection;
     if (from !== to) editor.chain().focus().insertContent(replace).run();
   };
-  const addImage = () => imageRef.current?.click();
+  const addImage = () => {
+    if (!editor) return;
+    const selection = editor.state.selection;
+    imageSelectionRef.current = { from: selection.from, to: selection.to };
+    imageRef.current?.click();
+  };
   const insertImageFile = async (file?: File) => {
     if (!file || !editor) return;
-    if (!file.type.startsWith('image/')) { alert('Choose an image file.'); return; }
-    if (file.size > 8 * 1024 * 1024) { alert('Please choose an image smaller than 8 MB.'); return; }
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run(); };
-    reader.readAsDataURL(file);
+    if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) { alert('Choose a PNG, JPEG, WebP or GIF image.'); return; }
+    if (file.size > 12 * 1024 * 1024) { alert('Please choose an image smaller than 12 MB.'); return; }
+    try {
+      let imageBlob: Blob = file;
+      if (file.type !== 'image/gif') {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image canvas is unavailable');
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        imageBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image compression failed')), file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg', .88));
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') return;
+        const saved = imageSelectionRef.current;
+        if (saved) editor.chain().focus().setTextSelection(saved).setImage({ src: reader.result as string, alt: file.name, width: '70%', alignment: 'center' } as never).run();
+        else editor.chain().focus().setImage({ src: reader.result as string, alt: file.name, width: '70%', alignment: 'center' } as never).run();
+        const insertedAt = saved?.from ?? Math.max(0, editor.state.selection.from - 1);
+        try { editor.commands.setNodeSelection(insertedAt); } catch { /* keep the inserted image and open its settings */ }
+        imageSelectionRef.current = null;
+        setImageAlt(file.name);
+        setImageWidth('70%');
+        setImageAlignment('center');
+        setImageDialogOpen(true);
+      };
+      reader.onerror = () => alert('The image could not be read.');
+      reader.readAsDataURL(imageBlob);
+    } catch (error) {
+      console.error('Image insertion failed:', error);
+      alert('This image could not be prepared. Try a PNG, JPEG or WebP file.');
+    }
+  };
+  const insertTable = () => { setTableRows(3); setTableCols(3); setTableHeader(true); setTableStyle('grid'); setTableWidth('100%'); setTableDialogOpen(true); };
+  const confirmInsertTable = () => {
+    if (editor?.isActive('table')) {
+      editor.chain().focus().updateAttributes('table', { tableStyle, tableWidth }).run();
+    } else {
+      editor?.chain().focus().insertTable({ rows: Math.max(1, Math.min(30, tableRows)), cols: Math.max(1, Math.min(12, tableCols)), withHeaderRow: tableHeader }).run();
+      window.setTimeout(() => editor?.chain().focus().updateAttributes('table', { tableStyle, tableWidth }).run(), 0);
+    }
+    setTableDialogOpen(false);
+  };
+  const configureCurrentTable = () => {
+    if (!editor?.isActive('table')) return;
+    const attrs = editor.getAttributes('table');
+    setTableStyle(attrs.tableStyle || 'grid');
+    setTableWidth(attrs.tableWidth || '100%');
+    setTableDialogOpen(true);
+  };
+  const configureCurrentImage = () => {
+    if (!editor?.isActive('image')) return;
+    const attrs = editor.getAttributes('image');
+    setImageWidth(attrs.width || '70%');
+    setImageAlignment(attrs.alignment || 'center');
+    setImageAlt(attrs.alt || '');
+    setImageDialogOpen(true);
+  };
+  const applyImageSettings = () => {
+    editor?.chain().focus().updateAttributes('image', { width: imageWidth, alignment: imageAlignment, alt: imageAlt }).run();
+    setImageDialogOpen(false);
+  };
+  const saveWatermark = () => {
+    localStorage.setItem('manuscript-watermark-text', watermarkText);
+    localStorage.setItem('manuscript-watermark-opacity', String(watermarkOpacity));
+    localStorage.setItem('manuscript-watermark-color', watermarkColor);
+    localStorage.setItem('manuscript-watermark-size', String(watermarkSize));
+    localStorage.setItem('manuscript-watermark-angle', String(watermarkAngle));
+    setWatermarkOpen(false);
+  };
+  const openContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const image = target.closest('img');
+    const table = target.closest('table');
+    const textBlock = target.closest('p,h1,h2,h3,h4,li,blockquote');
+    if (!image && !table && !textBlock) return;
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = Math.min(event.clientX - bounds.left, bounds.width - 230);
+    const y = Math.min(event.clientY - bounds.top, bounds.height - 180);
+    const pos = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (pos) {
+      if (image) editor.commands.setNodeSelection(pos.pos);
+      else if (table) editor.commands.setTextSelection(pos.pos);
+      else {
+        const $pos = editor.state.doc.resolve(pos.pos);
+        const text = $pos.parent.textContent;
+        const offset = $pos.parentOffset;
+        let start = offset;
+        let end = offset;
+        while (start > 0 && /\\S/.test(text[start - 1])) start--;
+        while (end < text.length && /\\S/.test(text[end])) end++;
+        if (end > start) editor.commands.setTextSelection({ from: $pos.start() + start, to: $pos.start() + end });
+        else editor.commands.setTextSelection(pos.pos);
+      }
+    }
+    setContextMenu({ x: Math.max(8,x), y: Math.max(8,y), type: image ? 'image' : table ? 'table' : 'text' });
   };
   const insertEmoji = (emoji: string) => { editor?.chain().focus().insertContent(emoji).run(); setEmojiOpen(false); };
-  const insertTable = () => {
-    const rows = Math.max(1, Math.min(20, Number(window.prompt('Number of rows', '3')) || 3));
-    const cols = Math.max(1, Math.min(12, Number(window.prompt('Number of columns', '3')) || 3));
-    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
-  };
   const setLink = () => {
     const previous = editor?.getAttributes('link').href as string | undefined;
     const url = window.prompt('Enter a web address', previous || 'https://');
@@ -328,7 +459,18 @@ export default function App() {
     setFontSize(value);
     editor?.chain().focus().setMark('textStyle', { fontSize: value }).run();
   };
-  const returnToLibrary = async () => { await flushSave(); setScreen('library'); };
+  const returnToLibrary = async () => {
+    await flushSave();
+    // Editor-only overlays must never survive navigation into the document library.
+    setTableDialogOpen(false);
+    setImageDialogOpen(false);
+    setWatermarkOpen(false);
+    setContextMenu(null);
+    setEmojiOpen(false);
+    setTutorialStep(null);
+    imageSelectionRef.current = null;
+    setScreen('library');
+  };
   const wordCount = (editor?.getText().match(/\S+/g) ?? []).length;
   const charCount = editor?.getText().length ?? 0;
 
@@ -346,6 +488,9 @@ export default function App() {
       {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
       <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
     </section>
+    {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
+    {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
+    {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
     {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
@@ -365,6 +510,7 @@ export default function App() {
           <div className="document-actions">
             <button className="text-btn" onClick={() => setSearchOpen(!searchOpen)}><Search size={15}/> Find</button>
             <button className="text-btn" onClick={() => fileRef.current?.click()}><Upload size={15}/> Open</button>
+            <button className="text-btn" onClick={() => setWatermarkOpen(true)}><Settings2 size={15}/> Watermark</button>
             <button className="text-btn" onClick={() => void exportDocx()}><Download size={15}/> DOCX</button>
             <button className="text-btn" onClick={exportText}>TXT</button>
             <button className="text-btn" onClick={exportHtml}>HTML</button>
@@ -391,7 +537,9 @@ export default function App() {
           <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
           <span className="tool-separator"/>
           <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
-          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/*" hidden onChange={e => void insertImageFile(e.target.files?.[0])}/>
+          {editor.isActive('table') && <button onClick={configureCurrentTable} title="Table settings"><Settings2 size={16}/></button>}
+          {editor.isActive('image') && <button onClick={configureCurrentImage} title="Image settings"><Settings2 size={16}/></button>}
+          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/>
           <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
           <span className="tool-separator"/>
           <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
@@ -400,8 +548,26 @@ export default function App() {
           <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
-        <div className="table-tools"><span>Table</span><button title="Add row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={14}/> Row</button><button title="Add column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={14}/> Column</button><button title="Delete row" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={14}/> Row</button><button title="Delete column" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={14}/> Column</button><button title="Delete table" disabled={!editor.isActive('table')} onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={14}/> Table</button></div>
-        <div className="page-scroll"><article className="paper"><EditorContent editor={editor}/></article></div>
+        <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
+          style={{'--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
+          <article className="paper"><EditorContent editor={editor}/></article>
+          {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
+            {contextMenu.type === 'image' ? <>
+              <button onClick={() => {configureCurrentImage();setContextMenu(null);}}><Settings2 size={14}/> Image settings</button>
+              <button onClick={() => {editor.chain().focus().deleteSelection().run();setContextMenu(null);}}><Trash2 size={14}/> Remove image</button>
+            </> : contextMenu.type === 'table' ? <>
+              <button onClick={() => {configureCurrentTable();setContextMenu(null);}}><Settings2 size={14}/> Table settings</button>
+              <button onClick={() => {editor.chain().focus().addRowAfter().run();setContextMenu(null);}}><Plus size={14}/> Insert row below</button>
+              <button onClick={() => {editor.chain().focus().addColumnAfter().run();setContextMenu(null);}}><Plus size={14}/> Insert column right</button>
+              <button onClick={() => {editor.chain().focus().deleteTable().run();setContextMenu(null);}}><Trash2 size={14}/> Delete table</button>
+            </> : <>
+              <button onClick={() => {editor.chain().focus().toggleBold().run();setContextMenu(null);}}><Bold size={14}/> Bold</button>
+              <button onClick={() => {editor.chain().focus().toggleItalic().run();setContextMenu(null);}}><Italic size={14}/> Italic</button>
+              <button onClick={() => {editor.chain().focus().toggleUnderline().run();setContextMenu(null);}}><UnderlineIcon size={14}/> Underline</button>
+              <button onClick={() => {setContextMenu(null);setLink();}}><LinkIcon size={14}/> Add / edit link</button>
+            </>}
+          </div>}
+        </div>
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
       </section>
     </div>
