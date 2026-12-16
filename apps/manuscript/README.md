@@ -28,30 +28,32 @@ npm run build
 ```
 
 ## Current implementation
+- Document-first library screen; opening a file enters a separate writing workspace.
 - TipTap editor: headings, emphasis, lists, quotes, links, images and pagination-aware resizable tables.
+- Font family and font size controls for selected text.
 - Automatic A4 pagination with page numbering and consistent margins.
 - Local document library in IndexedDB through Dexie.
 - Debounced autosave with serialized writes and save flushing before document changes.
 - DOCX, HTML and TXT import; DOCX, HTML and TXT export.
 - Browser print dialog for PDF.
 - Find/replace, focus mode, dark appearance, spellcheck and keyboard undo/redo.
-- Service-worker app-shell caching for offline reopening.
+- Service-worker app-shell and runtime asset caching for offline reopening after an initial online visit.
 - Unit tests for IndexedDB document persistence and validation.
 
 ## Not yet production-complete
-- Real multi-page pagination, margins, page styles and section breaks.
+- Browser-level verification of multi-page pagination, margins, page styles and section breaks.
 - Reliable standalone PDF generation and ODT import/export.
 - Headers, footers, page numbering, footnotes/endnotes, generated TOC and bookmarks.
 - Comments, suggestions, track changes, outline/navigation and true tabs.
 - Version history, backup/restore and a user-facing recovery experience.
 - Image file upload, persistence and wrapping controls.
 - Automated end-to-end coverage, accessibility review and real-device QA.
-- DOCX fidelity and cross-browser/offline verification.
+- DOCX fidelity and cross-browser/offline verification; imported/exported documents may not preserve every advanced Word feature.
 
 The current editor is a functional foundation, not a full Microsoft Word or Pages replacement.
 
 ## Data and privacy
-Documents remain in the browser profile's IndexedDB. Clearing site data can remove them. Export important work until backup/restore and version history are implemented. The service worker caches the application shell; it does not upload document content.
+Documents remain in the browser profile's IndexedDB. Clearing site data can remove them. Export important work until backup/restore and version history are implemented. The service worker caches the application shell and same-origin assets as they are used; it does not upload document content. The first visit needs internet. Some on-demand import/export code may need to have been loaded once while online before it is available offline.
 
 
 ## Windows desktop app
