@@ -125,7 +125,6 @@
   .library-screen {
     position: relative;
     isolation: isolate;
-    overflow: hidden;
   }
   .library-screen::before,
   .library-screen::after {
