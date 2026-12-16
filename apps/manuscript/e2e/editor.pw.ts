@@ -30,7 +30,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await imageInput.setInputFiles({
     name: 'pixel.png',
     mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1Z8AAAAASUVORK5CYII=', 'base64'),
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64'),
   });
   const imageDialog = page.getByRole('dialog', { name: 'Image settings' });
   await expect(imageDialog).toBeVisible();
