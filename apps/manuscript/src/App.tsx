@@ -352,7 +352,7 @@ export default function App() {
         if (!context) throw new Error('Image canvas is unavailable');
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         bitmap.close();
-        imageBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image compression failed')), file.type === 'image/png' ? 'image/png' : 'image/jpeg', .88));
+        imageBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image compression failed')), file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg', .88));
       }
       const reader = new FileReader();
       reader.onload = () => {
@@ -360,6 +360,8 @@ export default function App() {
         const saved = imageSelectionRef.current;
         if (saved) editor.chain().focus().setTextSelection(saved).setImage({ src: reader.result as string, alt: file.name, width: '70%', alignment: 'center' } as never).run();
         else editor.chain().focus().setImage({ src: reader.result as string, alt: file.name, width: '70%', alignment: 'center' } as never).run();
+        const insertedAt = saved?.from ?? Math.max(0, editor.state.selection.from - 1);
+        try { editor.commands.setNodeSelection(insertedAt); } catch { /* keep the inserted image and open its settings */ }
         imageSelectionRef.current = null;
         setImageAlt(file.name);
         setImageWidth('70%');
