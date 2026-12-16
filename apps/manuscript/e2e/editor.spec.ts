@@ -19,6 +19,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(editor.locator('table')).toHaveCount(1);
 
   // Image dialog is exercised through a real file selection, not by rendering a stub.
+  await page.getByTitle('Insert image').click();
   const imageInput = page.locator('input[type="file"][accept^="image/"]');
   await imageInput.setInputFiles({
     name: 'pixel.png',
