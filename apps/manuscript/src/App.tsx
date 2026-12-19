@@ -99,6 +99,8 @@ export default function App() {
   const [pageLayout, setPageLayout] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
   const [pageLayoutDraft, setPageLayoutDraft] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
   const pageLayoutRef = useRef<PageLayout>(DEFAULT_PAGE_LAYOUT);
+  const pageNumberFrameRef = useRef<number | null>(null);
+  const pageNumberApplyingRef = useRef(false);
   const [watermarkText, setWatermarkText] = useState(() => localStorage.getItem('manuscript-watermark-text') || '');
   const [watermarkOpacity, setWatermarkOpacity] = useState(() => Number(localStorage.getItem('manuscript-watermark-opacity') || '0.12'));
   const [watermarkColor, setWatermarkColor] = useState(() => localStorage.getItem('manuscript-watermark-color') || '#9a9a9a');
@@ -219,6 +221,10 @@ export default function App() {
       'header-left':'header-right','header-center':'header-center','header-right':'header-left',
       'footer-left':'footer-right','footer-center':'footer-center','footer-right':'footer-left',
     };
+    const defaultSlots = makeSlots(layout.pageNumberPosition);
+    const chain = editor.chain().focus() as any;
+    chain.updateHeaderContent(defaultSlots.headerLeft, defaultSlots.headerRight)
+      .updateFooterContent(defaultSlots.footerLeft, defaultSlots.footerRight).run();
     const count = Math.max(1, document.querySelectorAll('.rm-with-pagination .rm-page').length);
     for (let page = 1; page <= count; page += 1) {
       const position = layout.alternatePageNumbers && page % 2 === 0 ? mirror[layout.pageNumberPosition] : layout.pageNumberPosition;
@@ -229,6 +235,26 @@ export default function App() {
       commands.updateFooterContent?.(slots.footerLeft, slots.footerRight, page);
     }
   }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const refreshPageNumbers = () => {
+      if (pageNumberApplyingRef.current) return;
+      if (pageNumberFrameRef.current !== null) window.cancelAnimationFrame(pageNumberFrameRef.current);
+      pageNumberFrameRef.current = window.requestAnimationFrame(() => {
+        pageNumberFrameRef.current = null;
+        pageNumberApplyingRef.current = true;
+        try { applyPageNumberSettings(pageLayoutRef.current); }
+        finally { pageNumberApplyingRef.current = false; }
+      });
+    };
+    editor.on('update', refreshPageNumbers);
+    refreshPageNumbers();
+    return () => {
+      editor.off('update', refreshPageNumbers);
+      if (pageNumberFrameRef.current !== null) window.cancelAnimationFrame(pageNumberFrameRef.current);
+    };
+  }, [editor, applyPageNumberSettings]);
 
   const printDocument = () => {
     const baseWidth = pageLayout.size === 'A4' ? 210 : pageLayout.size === 'Letter' || pageLayout.size === 'Legal' ? 215.9 : pageLayout.customWidthMm;
