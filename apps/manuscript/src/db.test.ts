@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { db, saveDocument, type ManuscriptDocument } from './db';
+import { db, saveDocument, normalizePageLayout, type ManuscriptDocument } from './db';
 
 describe('Manuscript local document store', () => {
   it('normalises documents saved before page-number settings existed', () => {
