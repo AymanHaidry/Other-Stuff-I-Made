@@ -591,7 +591,7 @@ export default function App() {
     if (!editor) return;
     const { from, to } = editor.state.selection;
     const word = editor.state.doc.textBetween(from, to, ' ').trim();
-    if (!/^[\\p{L}][\\p{L}'-]*$/u.test(word)) { alert('Select one word in the document first.'); return; }
+    if (!/^[A-Za-z][A-Za-z'-]*$/.test(word)) { alert('Select one word in the document first.'); return; }
     thesaurusSelectionRef.current = { from, to };
     setThesaurusWord(word);
     setThesaurusResults([]);
