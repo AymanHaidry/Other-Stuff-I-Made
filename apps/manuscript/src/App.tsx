@@ -222,9 +222,8 @@ export default function App() {
       'footer-left':'footer-right','footer-center':'footer-center','footer-right':'footer-left',
     };
     const defaultSlots = makeSlots(layout.pageNumberPosition);
-    const chain = editor.chain().focus() as any;
-    chain.updateHeaderContent(defaultSlots.headerLeft, defaultSlots.headerRight)
-      .updateFooterContent(defaultSlots.footerLeft, defaultSlots.footerRight).run();
+    commands.updateHeaderContent?.(defaultSlots.headerLeft, defaultSlots.headerRight);
+    commands.updateFooterContent?.(defaultSlots.footerLeft, defaultSlots.footerRight);
     const count = Math.max(1, document.querySelectorAll('.rm-with-pagination .rm-page').length);
     for (let page = 1; page <= count; page += 1) {
       const position = layout.alternatePageNumbers && page % 2 === 0 ? mirror[layout.pageNumberPosition] : layout.pageNumberPosition;
