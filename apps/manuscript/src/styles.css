@@ -645,3 +645,61 @@ body { overflow:hidden; background:#fff; }
 .thesaurus-dialog { width:min(540px,100%); }
 .thesaurus-results { display:flex; flex-wrap:wrap; gap:8px; max-height:42dvh; overflow:auto; }
 .thesaurus-results .secondary-action { min-height:34px; }
+
+
+/* Verified PaginationPlus DOM: page sheets are .rm-page-break > .page, not .rm-page. */
+.page-scroll {
+  overflow-x: auto !important;
+  overflow-y: auto;
+  justify-content: center;
+}
+.page-scroll > .paper {
+  width: max-content !important;
+  max-width: none !important;
+  min-width: 0;
+}
+.page-scroll .rm-with-pagination {
+  width: min(var(--rm-page-width, 794px), 100%) !important;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+.page-scroll .rm-with-pagination #pages > .rm-page-break > .page {
+  border: var(--page-border, 0) !important;
+  background: var(--page-color, #fff) !important;
+  color: var(--page-text-color, #202124) !important;
+  box-sizing: border-box !important;
+}
+.page-scroll .rm-with-pagination .rm-page-header,
+.page-scroll .rm-with-pagination .rm-page-footer,
+.page-scroll .rm-with-pagination .rm-page-header *,
+.page-scroll .rm-with-pagination .rm-page-footer * {
+  color: var(--header-footer-color, #777777) !important;
+  opacity: 1 !important;
+}
+@media print {
+  .page-scroll .rm-with-pagination {
+    width: var(--rm-page-width, 794px) !important;
+    max-width: none !important;
+  }
+  .page-scroll .rm-with-pagination #pages > .rm-page-break > .page {
+    width: 100% !important;
+    height: var(--rm-page-height) !important;
+    min-height: var(--rm-page-height) !important;
+    border: var(--page-border, 0) !important;
+    background: var(--page-color, #fff) !important;
+    box-shadow: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .page-scroll .rm-with-pagination #pages > .rm-page-break:last-child > .page {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .page-scroll .rm-with-pagination .rm-page-header,
+  .page-scroll .rm-with-pagination .rm-page-footer,
+  .page-scroll .rm-with-pagination .rm-page-header *,
+  .page-scroll .rm-with-pagination .rm-page-footer * {
+    color: var(--header-footer-color, #777777) !important;
+    opacity: 1 !important;
+  }
+}
