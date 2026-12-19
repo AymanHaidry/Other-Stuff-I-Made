@@ -62,7 +62,12 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByLabel('Orientation').selectOption('Landscape');
   await pageSetupDialog.getByLabel('Top').fill('20');
   await pageSetupDialog.getByLabel('Show page border').check();
-  await pageSetupDialog.getByLabel('Header / footer colour').fill('#334455');
+  await pageSetupDialog.getByLabel('Header / footer colour').evaluate(element => {
+    const input = element as HTMLInputElement;
+    input.value = '#334455';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   await pageSetupDialog.getByLabel('Page number position').selectOption('header-center');
   await pageSetupDialog.getByLabel('Page number format').selectOption('total');
   await pageSetupDialog.getByLabel('Show page number on first page').uncheck();
@@ -114,6 +119,11 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor).toHaveAttribute('spellcheck', 'false');
   await page.getByTitle('Spellcheck off').click();
   await expect(reopenedEditor).toHaveAttribute('spellcheck', 'true');
+  await reopenedEditor.click();
+  await reopenedEditor.press('Control+z');
+  await expect(reopenedEditor).toContainText('Autosave');
+  await reopenedEditor.press('Control+Shift+z');
+  await expect(reopenedEditor).toContainText('Recovered');
   await reopenedEditor.evaluate(root => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node: Node | null;
@@ -135,11 +145,6 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(thesaurus).toBeVisible();
   await thesaurus.getByRole('button', { name: 'restored' }).click();
   await expect(reopenedEditor).toContainText('restored');
-  await reopenedEditor.click();
-  await reopenedEditor.press('Control+z');
-  await expect(reopenedEditor).toContainText('Autosave');
-  await reopenedEditor.press('Control+Shift+z');
-  await expect(reopenedEditor).toContainText('Recovered');
 
   // Print must use the saved paper dimensions and margins rather than hard-coded A4.
   await page.evaluate(() => { window.print = () => {}; });
