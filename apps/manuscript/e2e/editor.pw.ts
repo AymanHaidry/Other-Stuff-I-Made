@@ -150,10 +150,11 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await page.evaluate(() => { window.print = () => {}; });
   await page.getByTitle('Print / PDF').click();
   const printLayout = page.locator('style[data-manuscript-print-layout]');
-  await expect(printLayout).toContainText('size: 279.4mm 215.9mm');
-  await expect(printLayout).toContainText('margin: 0;');
-  await expect(printLayout).toContainText('height:215.9mm');
-  await expect(printLayout).toContainText('color:#334455');
+  const printCss = await printLayout.evaluate(element => element.textContent ?? '');
+  expect(printCss).toContain('size: 279.4mm 215.9mm');
+  expect(printCss).toContain('margin: 0;');
+  expect(printCss).toContain('height:215.9mm');
+  expect(printCss).toContain('color:#334455');
 
   // Export must produce a real downloadable file.
   const downloadPromise = page.waitForEvent('download');
