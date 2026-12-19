@@ -8,6 +8,7 @@ export type PageLayout = {
   marginsMm: { top: number; right: number; bottom: number; left: number };
   border: boolean;
   borderColor: string;
+  headerFooterColor: string;
   pageNumberPosition: 'header-left' | 'header-center' | 'header-right' | 'footer-left' | 'footer-center' | 'footer-right';
   pageNumberFormat: 'number' | 'label' | 'total';
   showFirstPageNumber: boolean;
@@ -22,6 +23,7 @@ export const DEFAULT_PAGE_LAYOUT: PageLayout = {
   marginsMm: { top: 25, right: 22, bottom: 25, left: 22 },
   border: false,
   borderColor: '#d6d6d8',
+  headerFooterColor: '#777777',
   pageNumberPosition: 'footer-right',
   pageNumberFormat: 'label',
   showFirstPageNumber: true,
