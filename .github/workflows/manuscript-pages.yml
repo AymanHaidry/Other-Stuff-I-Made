@@ -6,16 +6,12 @@ on:
       - north-production
     paths:
       - 'apps/manuscript/**'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/manuscript-pages.yml'
   pull_request:
     branches:
       - north-production
     paths:
       - 'apps/manuscript/**'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/manuscript-pages.yml'
   workflow_dispatch:
 
@@ -38,11 +34,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install dependencies
-        run: npm ci
+        working-directory: apps/manuscript
+        run: npm install
       - name: Run Manuscript quality gates and build
-        run: npm run build --workspace @skeyedier/manuscript
+        working-directory: apps/manuscript
+        run: npm run build
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
