@@ -49,7 +49,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(pageDesignDialog).toBeVisible();
   await pageDesignDialog.getByRole('button', { name: 'Pale blue' }).click();
   await pageDesignDialog.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.rm-page').first()).toHaveCSS('background-color', 'rgb(238, 244, 251)');
+  await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
 
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
   await page.reload();
@@ -62,7 +62,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor).toContainText('Autosave survives a browser reload.');
   await expect(reopenedEditor.locator('table')).toHaveCount(1);
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
-  await expect(page.locator('.rm-page').first()).toHaveCSS('background-color', 'rgb(238, 244, 251)');
+  await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
 
   // Core editor regressions: word count, replace, undo and redo.
   await expect(page.locator('footer.statusbar')).toContainText(/\d+ words/);
