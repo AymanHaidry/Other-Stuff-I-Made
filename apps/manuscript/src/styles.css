@@ -640,3 +640,8 @@ body { overflow:hidden; background:#fff; }
 .thesaurus-dialog { width:min(540px,100%); }
 .thesaurus-results { display:flex; flex-wrap:wrap; gap:8px; max-height:42dvh; overflow:auto; }
 .thesaurus-results .secondary-action { min-height:34px; }
+
+/* Compact synonym picker */
+.thesaurus-dialog { width:min(540px,100%); }
+.thesaurus-results { display:flex; flex-wrap:wrap; gap:8px; max-height:42dvh; overflow:auto; }
+.thesaurus-results .secondary-action { min-height:34px; }
