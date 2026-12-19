@@ -3,6 +3,24 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { db, saveDocument, type ManuscriptDocument } from './db';
 
 describe('Manuscript local document store', () => {
+  it('normalises documents saved before page-number settings existed', () => {
+    const legacy = normalizePageLayout({
+      size: 'Letter',
+      orientation: 'Landscape',
+      marginsMm: { top: 18, left: 16 },
+    });
+    expect(legacy).toMatchObject({
+      size: 'Letter',
+      orientation: 'Landscape',
+      marginsMm: { top: 18, right: 22, bottom: 25, left: 16 },
+      pageNumberPosition: 'footer-right',
+      pageNumberFormat: 'label',
+      showFirstPageNumber: true,
+      alternatePageNumbers: false,
+    });
+  });
+
+
   beforeEach(async () => {
     await db.documents.clear();
   });
