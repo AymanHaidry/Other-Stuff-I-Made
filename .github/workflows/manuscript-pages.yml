@@ -1,9 +1,9 @@
-name: Manuscript — GitHub Pages
+name: Manuscript — GitHub Pages Preview
 
 on:
   push:
     branches:
-      - north-production
+      - manuscript-phase1-complete
     paths:
       - 'apps/manuscript/**'
       - '.github/workflows/manuscript-pages.yml'
@@ -21,14 +21,14 @@ permissions:
   id-token: write
 
 concurrency:
-  group: manuscript-pages
+  group: manuscript-pages-preview
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out release source
+      - name: Check out Manuscript preview source
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -57,78 +57,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - name: Deploy Manuscript to GitHub Pages
+      - name: Deploy Manuscript preview to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-  branch-housekeeping:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/north-production'
-    runs-on: ubuntu-latest
-    needs: deploy
-    permissions:
-      contents: write
-      pull-requests: read
-    steps:
-      - name: Label legacy branches and create a clean development playground
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const outdated = [
-              'manuscript-audit-page-design',
-              'manuscript-calm-motion',
-              'manuscript-p0-polish',
-              'manuscript-phase0-gate',
-              'manuscript-phase1-page-layout',
-              'manuscript-phase1-complete'
-            ];
-            const playground = [
-              'continuum-v2',
-              'north-desktop-pagination',
-              'skeyedier-north'
-            ];
-            const openPulls = await github.paginate(github.rest.pulls.list, {
-              owner, repo, state: 'open', per_page: 100
-            });
-            const activeHeads = new Set(openPulls.map(pr => pr.head.ref));
-            const branches = await github.paginate(github.rest.repos.listBranches, {
-              owner, repo, per_page: 100
-            });
-            const existing = new Set(branches.map(branch => branch.name));
-            for (const [names, prefix] of [[outdated, 'archive/outdated/'], [playground, 'playground/']]) {
-              for (const oldName of names) {
-                const newName = prefix + oldName;
-                if (!existing.has(oldName)) {
-                  core.info(`Skip ${oldName}: branch no longer exists.`);
-                  continue;
-                }
-                if (activeHeads.has(oldName)) {
-                  core.warning(`Skip ${oldName}: an open pull request still uses it.`);
-                  continue;
-                }
-                if (existing.has(newName)) {
-                  core.warning(`Skip ${oldName}: target ${newName} already exists.`);
-                  continue;
-                }
-                await github.rest.repos.renameBranch({
-                  owner, repo, branch: oldName, new_name: newName
-                });
-                core.info(`Renamed ${oldName} → ${newName}`);
-              }
-            }
-            const playgroundName = 'playground/manuscript-dev';
-            const refreshed = await github.rest.git.getRef({
-              owner, repo, ref: 'heads/north-production'
-            });
-            try {
-              await github.rest.git.getRef({ owner, repo, ref: 'heads/' + playgroundName });
-              core.info(`${playgroundName} already exists.`);
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await github.rest.git.createRef({
-                owner, repo, ref: 'refs/heads/' + playgroundName,
-                sha: refreshed.data.object.sha
-              });
-              core.info(`Created ${playgroundName} from north-production.`);
-            }
