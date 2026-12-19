@@ -287,7 +287,7 @@ export default function App() {
       let html = '';
       if (file.name.toLowerCase().endsWith('.docx')) {
         const mammoth = await import('mammoth');
-        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer(), includeDefaultStyleMap: true }); html = result.value; if (result.messages.length) console.info('DOCX import notes:', result.messages);
+        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value; if (result.messages.length) console.info('DOCX import notes:', result.messages);
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
       else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
