@@ -211,19 +211,23 @@ export default function App() {
     const widthMm = layout.orientation === 'Landscape' ? baseHeight : baseWidth;
     const heightMm = layout.orientation === 'Landscape' ? baseWidth : baseHeight;
     const margins = { top:mmToPx(layout.marginsMm.top), right:mmToPx(layout.marginsMm.right), bottom:mmToPx(layout.marginsMm.bottom), left:mmToPx(layout.marginsMm.left) };
-    editor.chain().focus().updatePageWidth(mmToPx(widthMm)).updatePageHeight(mmToPx(heightMm)).updateMargins(margins).run();
+    editor.chain().updatePageWidth(mmToPx(widthMm)).updatePageHeight(mmToPx(heightMm)).updateMargins(margins).run();
+    // PaginationPlus stores runtime settings but its commands do not dispatch a
+    // ProseMirror transaction. Without this transaction its decoration plugin
+    // never rebuilds the pages using the new dimensions and margins.
+    editor.view.dispatch(editor.state.tr.setMeta('manuscript-pagination-refresh', 'page-layout'));
   }, [editor]);
 
   const applyPageNumberSettings = useCallback((layout: PageLayout) => {
     if (!editor) return;
-    const commands = editor.commands as any;
-    const count = Math.max(1, document.querySelectorAll('.rm-with-pagination .rm-page').length);
+    const pageRoot = editor.view.dom.querySelector('[data-rm-pagination]');
+    const count = Math.max(1, pageRoot?.children.length ?? 1);
     const pageText = layout.pageNumberFormat === 'number' ? '{page}' : layout.pageNumberFormat === 'total' ? `Page {page} of ${count}` : 'Page {page}';
     const colour = layout.headerFooterColor || '#777777';
     const makeSlots = (position: PageLayout['pageNumberPosition']) => {
       const centered = position.endsWith('center');
       const alignment = centered ? 'display:block;width:100%;text-align:center;' : '';
-      const value = `<span style="${alignment}color:${colour}">${pageText}</span>`;
+      const value = `<span style="${alignment}color:${colour}!important">${pageText}</span>`;
       const isHeader = position.startsWith('header');
       const left = position.endsWith('left') || centered ? value : '';
       const right = position.endsWith('right') ? value : '';
@@ -233,17 +237,21 @@ export default function App() {
       'header-left':'header-right','header-center':'header-center','header-right':'header-left',
       'footer-left':'footer-right','footer-center':'footer-center','footer-right':'footer-left',
     };
-    const defaultSlots = makeSlots(layout.pageNumberPosition);
-    commands.updateHeaderContent?.(defaultSlots.headerLeft, defaultSlots.headerRight);
-    commands.updateFooterContent?.(defaultSlots.footerLeft, defaultSlots.footerRight);
+    const defaults = makeSlots(layout.pageNumberPosition);
+    const chain = editor.chain() as any;
+    chain.updateHeaderContent(defaults.headerLeft, defaults.headerRight);
+    chain.updateFooterContent(defaults.footerLeft, defaults.footerRight);
     for (let page = 1; page <= count; page += 1) {
       const position = layout.alternatePageNumbers && page % 2 === 0 ? mirror[layout.pageNumberPosition] : layout.pageNumberPosition;
       const slots = page === 1 && !layout.showFirstPageNumber
         ? { headerLeft:'', headerRight:'', footerLeft:'', footerRight:'' }
         : makeSlots(position);
-      commands.updateHeaderContent?.(slots.headerLeft, slots.headerRight, page);
-      commands.updateFooterContent?.(slots.footerLeft, slots.footerRight, page);
+      chain.updateHeaderContent(slots.headerLeft, slots.headerRight, page);
+      chain.updateFooterContent(slots.footerLeft, slots.footerRight, page);
     }
+    chain.run();
+    // Force PaginationPlus to consume its mutated storage and rebuild decorations.
+    editor.view.dispatch(editor.state.tr.setMeta('manuscript-pagination-refresh', 'header-footer'));
   }, [editor]);
 
   useEffect(() => {
