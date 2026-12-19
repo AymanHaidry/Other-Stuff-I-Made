@@ -583,9 +583,9 @@ body { overflow:hidden; background:#fff; }
 .library-screen { height:100dvh; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
 .library-content { padding-bottom:max(40px,env(safe-area-inset-bottom)); }
 .page-scroll { width:100%; min-width:0; padding:clamp(14px,3vw,38px) clamp(8px,2.5vw,24px) 56px; overflow-x:hidden; }
-.rm-with-pagination { width:min(794px,100%); max-width:100%; }
+.rm-with-pagination { width:min(var(--page-width,794px),100%); max-width:100%; }
 .rm-with-pagination .rm-page { width:100%!important; max-width:100%; background:var(--page-color,#fff)!important; color:var(--page-text-color,#202124); }
-.rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:var(--page-text-color,#202124)!important; opacity:.72; }
+.rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:var(--header-footer-color,var(--page-text-color,#202124))!important; opacity:.9; }
 .paper { width:min(794px,100%); max-width:100%; }
 .page-scroll .manuscript-content { color:var(--page-text-color,#202124); }
 .find-modal-backdrop { z-index:120; }
@@ -632,6 +632,11 @@ body { overflow:hidden; background:#fff; }
 @media print {
   html,body,.app,.workspace,.editor-area,.page-scroll { background:#fff!important; }
   .rm-with-pagination .rm-page { color:#000!important; }
-  .rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:#000!important; }
+  .rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:var(--header-footer-color,#777)!important; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
+
+/* Compact synonym picker */
+.thesaurus-dialog { width:min(540px,100%); }
+.thesaurus-results { display:flex; flex-wrap:wrap; gap:8px; max-height:42dvh; overflow:auto; }
+.thesaurus-results .secondary-action { min-height:34px; }
