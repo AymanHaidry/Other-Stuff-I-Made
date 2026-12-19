@@ -21,7 +21,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: manuscript-pages-preview
+  group: manuscript-pages-preview-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
