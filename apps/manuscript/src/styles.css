@@ -625,3 +625,13 @@ body { overflow:hidden; background:#fff; }
 .ribbon-tabs { display:none !important; }
 .toolbar { justify-content:flex-start; flex-wrap:wrap; height:auto; min-height:46px; padding:6px 16px; }
 @media(max-width:760px) { .toolbar { flex-wrap:nowrap; overflow-x:auto; } }
+
+/* Phase 1 — page number controls and print parity */
+.page-setup-dialog .settings-section-title { margin:22px 0 10px; }
+.rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { min-height:16px; }
+@media print {
+  html,body,.app,.workspace,.editor-area,.page-scroll { background:#fff!important; }
+  .rm-with-pagination .rm-page { color:#000!important; }
+  .rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:#000!important; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
