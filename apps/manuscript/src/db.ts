@@ -63,3 +63,12 @@ export async function saveDocument(doc: ManuscriptDocument): Promise<void> {
     });
   });
 }
+
+
+export function normalizePageLayout(layout?: (Partial<Omit<PageLayout, 'marginsMm'>> & { marginsMm?: Partial<PageLayout['marginsMm']> }) | null): PageLayout {
+  return {
+    ...DEFAULT_PAGE_LAYOUT,
+    ...layout,
+    marginsMm: { ...DEFAULT_PAGE_LAYOUT.marginsMm, ...(layout?.marginsMm ?? {}) },
+  };
+}
