@@ -609,3 +609,14 @@ body { overflow:hidden; background:#fff; }
 .dark .ribbon-tabs button { color:#bbb; }
 .dark .ribbon-tabs button.active { background:#45454a; color:#fff; }
 @media(max-width:760px) { .ribbon-tabs{padding-inline:8px;} .toolbar{height:auto;min-height:44px;flex-wrap:nowrap;overflow-x:auto;} }
+
+/* Phase 1 — page setup controls and page-border rendering */
+.rm-with-pagination .rm-page { border:var(--page-border,0); box-sizing:border-box; }
+.page-setup-dialog { width:min(560px,100%); }
+.page-setup-dialog .settings-section-title { margin:22px 0 10px; color:#777; font-size:11px; font-weight:650; letter-spacing:.04em; }
+.page-margin-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.page-setup-dialog .settings-check { margin:20px 0 12px; }
+.page-setup-dialog .settings-field { margin-top:14px; }
+.dark .page-setup-dialog .settings-section-title { color:#aaa; }
+@media(max-width:520px) { .page-margin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media print { .rm-with-pagination .rm-page { border:var(--page-border,0)!important; box-shadow:none!important; } }
