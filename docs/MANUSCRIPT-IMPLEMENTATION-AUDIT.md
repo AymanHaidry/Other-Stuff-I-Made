@@ -13,7 +13,7 @@ Audit baseline: `north-production` at the start of this branch, followed by the 
 | Tables | Insert table, choose row/column count and header row, style and width; context actions for add row, add column, delete; resize support | Dialog was mounted only in the library branch, so editor controls could not display it. This branch moves the dialogs into the editor. Cell merge/split, shading, formulas and full table layout are absent |
 | Images | PNG/JPEG/WebP/GIF insertion, image width, alignment and alt text | Stored as embedded data URLs; no crop, wrap, caption or image replacement workflow |
 | Links | Add/edit/remove hyperlink via prompt | No full link management dialog |
-| Pagination | A4-like fixed page dimensions and page numbering through PaginationPlus | Fixed configuration; no user-facing page setup, margin, orientation or section-break controls |
+| Pagination | PaginationPlus with per-document A4/Letter/Legal/custom dimensions, portrait/landscape, editable margins, page borders, paper colours, configurable page-number position/format, first-page visibility and alternating left/right page-number placement | Section breaks, section-specific page dimensions/margins, columns and column breaks are not implemented; print parity still needs real-browser QA |
 | Page colour | Added on this branch: paper-tone presets and custom colour, persisted per document | Needs browser and print verification |
 | Watermark | Text, colour, opacity, size and angle; printed via CSS | Preferences are device-wide localStorage values, not per-document; DOCX watermark export is absent |
 | Word / character count | Live status-bar counts | Needs regression testing with tables and unusual whitespace |
@@ -101,3 +101,12 @@ Audit baseline: `north-production` at the start of this branch, followed by the 
 ## Release rule
 
 A feature may be labelled **implemented** only when its user-facing path exists and a relevant test verifies the behaviour. If only a control or partial code path exists, label it **partial**. Anything listed in the gap sections above remains **not implemented** until delivered and tested.
+
+
+## Phase 1 implementation update — `manuscript-phase1-complete`
+
+- The Home/Insert/Layout tab strip has been removed. The complete formatting toolbar is visible at once, with horizontal scrolling on narrow screens.
+- Page setup persists page number position, number format, first-page visibility and alternating page-number placement with the document.
+- Print now injects a temporary `@page` rule using the selected paper dimensions and margins instead of relying only on the old hard-coded A4 rule.
+- Browser E2E coverage has been updated for the full toolbar, persisted page-number settings and print stylesheet values. These checks are pending CI execution.
+- Remaining Phase 1 work: explicit section breaks, section-specific page size/orientation/margins, columns/column breaks, full first/odd/even page variants and end-to-end print parity.
