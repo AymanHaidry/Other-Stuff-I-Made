@@ -78,7 +78,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'TXT', exact: true }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.txt$/i);
+  expect(download.suggestedFilename().toLowerCase().endsWith('.txt')).toBe(true);
 
   // Import creates a new local document and restores the editor view.
   await page.getByRole('button', { name: 'Open', exact: true }).click();
