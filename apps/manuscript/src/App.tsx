@@ -255,7 +255,7 @@ export default function App() {
     setSaved(navigator.onLine ? 'saved' : 'offline');
   };
   const openDocument = async (doc: ManuscriptDocument) => {
-    if (doc.id === activeIdRef.current) return;
+    if (doc.id === activeIdRef.current && screen === 'editor') return;
     await flushSave();
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
@@ -286,7 +286,7 @@ export default function App() {
       let html = '';
       if (file.name.toLowerCase().endsWith('.docx')) {
         const mammoth = await import('mammoth');
-        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value;
+        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer(), includeDefaultStyleMap: true }); html = result.value; if (result.messages.length) console.info('DOCX import notes:', result.messages);
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
       else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
@@ -532,7 +532,7 @@ export default function App() {
             <input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/>
           </div>
         </div>
-        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace</button><button className="text-btn" onClick={replaceAll}>Replace all</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
+        {searchOpen && <div className="modal-backdrop find-modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setSearchOpen(false);}}><section className="settings-dialog find-dialog" role="dialog" aria-modal="true" aria-labelledby="find-dialog-title"><header><div><p className="eyebrow">MANUSCRIPT · EDIT</p><h2 id="find-dialog-title">Find and replace</h2></div><button className="icon-btn" onClick={() => setSearchOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Find<input autoFocus placeholder="Search in this document" value={query} onChange={e => setQuery(e.target.value)}/></label><label className="settings-field">Replace with<input placeholder="Replacement text" value={replace} onChange={e => setReplace(e.target.value)}/></label><footer><button className="text-btn" onClick={() => setSearchOpen(false)}>Close</button><button className="secondary-action" onClick={findReplace}>Find next</button><button className="secondary-action" onClick={replaceCurrent}>Replace</button><button className="primary-action" onClick={replaceAll}>Replace all</button></footer></section></div>}
         <div className="toolbar">
           <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
           <select aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
