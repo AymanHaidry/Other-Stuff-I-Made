@@ -52,6 +52,17 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageDesignDialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
 
+  // Page setup changes the actual pagination configuration and persists per document.
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  const pageSetupDialog = page.getByRole('dialog', { name: 'Page setup' });
+  await expect(pageSetupDialog).toBeVisible();
+  await pageSetupDialog.getByLabel('Paper size').selectOption('Letter');
+  await pageSetupDialog.getByLabel('Orientation').selectOption('Landscape');
+  await pageSetupDialog.getByLabel('Top').fill('20');
+  await pageSetupDialog.getByLabel('Show page border').check();
+  await pageSetupDialog.getByRole('button', { name: 'Apply layout' }).click();
+  await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
+
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
   await page.reload();
 
@@ -64,6 +75,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor.locator('table')).toHaveCount(1);
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
   await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
+  await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
 
   // Ribbon tabs are keyboard/screen-reader labelled and expose one tool group at a time.
   const ribbonTabs = page.getByRole('tablist', { name: 'Formatting ribbon' });
