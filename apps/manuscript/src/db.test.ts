@@ -81,6 +81,7 @@ describe('Manuscript local document store', () => {
         marginsMm: { top: 20, right: 18, bottom: 20, left: 18 },
         border: true,
         borderColor: '#aabbcc',
+        headerFooterColor: '#334455',
         pageNumberPosition: 'header-center',
         pageNumberFormat: 'total',
         showFirstPageNumber: false,
@@ -90,7 +91,7 @@ describe('Manuscript local document store', () => {
       updatedAt: now,
     });
     await expect(db.documents.get('document-page-layout')).resolves.toMatchObject({
-      pageLayout: { size: 'Letter', orientation: 'Landscape', marginsMm: { top: 20, left: 18 }, border: true, pageNumberPosition: 'header-center', pageNumberFormat: 'total', showFirstPageNumber: false, alternatePageNumbers: true },
+      pageLayout: { size: 'Letter', orientation: 'Landscape', marginsMm: { top: 20, left: 18 }, border: true, headerFooterColor: '#334455', pageNumberPosition: 'header-center', pageNumberFormat: 'total', showFirstPageNumber: false, alternatePageNumbers: true },
     });
   });
 
