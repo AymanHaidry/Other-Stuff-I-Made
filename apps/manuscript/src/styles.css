@@ -620,3 +620,8 @@ body { overflow:hidden; background:#fff; }
 .dark .page-setup-dialog .settings-section-title { color:#aaa; }
 @media(max-width:520px) { .page-margin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media print { .rm-with-pagination .rm-page { border:var(--page-border,0)!important; box-shadow:none!important; } }
+
+/* Restore the complete, always-visible formatting toolbar. */
+.ribbon-tabs { display:none !important; }
+.toolbar { justify-content:flex-start; flex-wrap:wrap; height:auto; min-height:46px; padding:6px 16px; }
+@media(max-width:760px) { .toolbar { flex-wrap:nowrap; overflow-x:auto; } }
