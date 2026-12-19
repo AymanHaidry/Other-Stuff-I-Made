@@ -8,6 +8,7 @@
     "build": "npm run test && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
@@ -42,7 +43,8 @@
     "vite": "^6.0.7",
     "fake-indexeddb": "^6.0.0",
     "vitest": "^5.1.2",
-    "@tauri-apps/cli": "^2.0.0"
+    "@tauri-apps/cli": "^2.0.0",
+    "@playwright/test": "^1.56.1"
   },
   "overrides": {
     "@babel/helpers": "7.29.14"

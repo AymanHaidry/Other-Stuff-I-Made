@@ -38,6 +38,23 @@ jobs:
       - name: Tests, TypeScript and production build
         run: npm run build
 
+  browser-e2e:
+    name: Browser end-to-end regression
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/manuscript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser regression suite
+        run: npm run test:e2e
+
   windows-installer:
     name: Windows installer smoke build
     runs-on: windows-latest
