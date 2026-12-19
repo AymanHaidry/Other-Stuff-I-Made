@@ -11,8 +11,9 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await editor.click();
   await editor.fill('Autosave survives a browser reload.');
 
-  // Table insertion dialog must mount inside the editor screen and insert a real table.
-  await page.getByRole('tab', { name: 'Insert' }).click();
+  // The complete toolbar is always visible; no ribbon tab switch is required.
+  await expect(page.locator('.ribbon-tabs')).toHaveCount(0);
+  await expect(page.getByTitle('Insert table')).toBeVisible();
   await page.getByTitle('Insert table').click();
   const tableDialog = page.getByRole('dialog', { name: 'Table settings' });
   await expect(tableDialog).toBeVisible();
