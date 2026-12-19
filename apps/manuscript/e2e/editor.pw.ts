@@ -60,6 +60,10 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByLabel('Orientation').selectOption('Landscape');
   await pageSetupDialog.getByLabel('Top').fill('20');
   await pageSetupDialog.getByLabel('Show page border').check();
+  await pageSetupDialog.getByLabel('Page number position').selectOption('header-center');
+  await pageSetupDialog.getByLabel('Page number format').selectOption('total');
+  await pageSetupDialog.getByLabel('Show page number on first page').uncheck();
+  await pageSetupDialog.getByLabel('Alternate page-number sides on facing pages').check();
   await pageSetupDialog.getByRole('button', { name: 'Apply layout' }).click();
   await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
 
@@ -76,17 +80,19 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
   await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
   await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  const persistedLayout = page.getByRole('dialog', { name: 'Page setup' });
+  await expect(persistedLayout.getByLabel('Page number position')).toHaveValue('header-center');
+  await expect(persistedLayout.getByLabel('Page number format')).toHaveValue('total');
+  await expect(persistedLayout.getByLabel('Show page number on first page')).not.toBeChecked();
+  await expect(persistedLayout.getByLabel('Alternate page-number sides on facing pages')).toBeChecked();
+  await persistedLayout.getByRole('button', { name: 'Close' }).click();
 
-  // Ribbon tabs are keyboard/screen-reader labelled and expose one tool group at a time.
-  const ribbonTabs = page.getByRole('tablist', { name: 'Formatting ribbon' });
-  await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
-  await expect(ribbonTabs.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
-  await ribbonTabs.getByRole('tab', { name: 'Insert' }).click();
-  await expect(ribbonTabs.getByRole('tab', { name: 'Insert' })).toHaveAttribute('aria-selected', 'true');
+  // The full formatting toolbar is visible without switching tabs.
+  await expect(page.locator('.ribbon-tabs')).toHaveCount(0);
+  await expect(page.getByTitle('Bold')).toBeVisible();
   await expect(page.getByTitle('Insert table')).toBeVisible();
-  await ribbonTabs.getByRole('tab', { name: 'Layout' }).click();
-  await expect(ribbonTabs.getByRole('tab', { name: 'Layout' })).toHaveAttribute('aria-selected', 'true');
-  await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.getByTitle('Align left')).toBeVisible();
   expect(await page.locator('.page-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
   // Core editor regressions: word count, replace, undo and redo.
@@ -104,6 +110,13 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor).toContainText('Autosave');
   await reopenedEditor.press('Control+Shift+z');
   await expect(reopenedEditor).toContainText('Recovered');
+
+  // Print must use the saved paper dimensions and margins rather than hard-coded A4.
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.getByTitle('Print / PDF').click();
+  const printLayout = page.locator('style[data-manuscript-print-layout]');
+  await expect(printLayout).toContainText('size: 279.4mm 215.9mm');
+  await expect(printLayout).toContainText('margin: 20mm 22mm 25mm 22mm');
 
   // Export must produce a real downloadable file.
   const downloadPromise = page.waitForEvent('download');
