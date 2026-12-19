@@ -77,6 +77,11 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByRole('button', { name: 'Apply layout' }).click();
   await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
   await expect(page.locator('.page-scroll')).toHaveCSS('--page-width', '1056px');
+  const paginatedEditor = page.locator('.rm-with-pagination');
+  await expect(paginatedEditor).toHaveCSS('--rm-page-width', '1056px');
+  await expect(paginatedEditor).toHaveCSS('--rm-page-height', '816px');
+  await expect(page.locator('.rm-page-header').first()).toHaveCSS('color', 'rgb(51, 68, 85)');
+  await expect(page.locator('#pages > .rm-page-break > .page').first()).toHaveCSS('border-top-color', 'rgb(170, 187, 204)');
 
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
   await page.reload();
