@@ -45,17 +45,17 @@ Do not skip ahead. Each phase must pass its exit gate before the next begins. Wo
 **Exit gate:** No known broken primary workflow; all editor dialogs have automated or documented manual verification.
 
 ### Phase 1 — Complete page layout
-- [ ] Paper size presets: A4, Letter, Legal and custom dimensions.
-- [ ] Portrait and landscape orientation.
-- [ ] User-editable top, bottom, left and right margins.
-- [ ] Page borders and page background presets.
+- [x] Paper size presets: A4, Letter, Legal and custom dimensions.
+- [x] Portrait and landscape orientation.
+- [x] User-editable top, bottom, left and right margins.
+- [x] Page borders and page background presets (per-document paper colour and border).
 - [ ] Section breaks.
 - [ ] Section-specific page size, orientation and margins.
 - [ ] Columns and column breaks.
-- [ ] Page-number controls: position, style, first-page behaviour.
-- [ ] Different first page and odd/even page layouts.
+- [x] Page-number controls: position, format (number / Page N / Page N of total), first-page visibility.
+- [ ] Different first-page and odd/even page layouts (PARTIAL: first-page page-number visibility and alternating page-number placement; full header/footer variants remain outstanding).
 - [ ] Keep-with-next and widow/orphan pagination controls.
-- [ ] Print rendering for every layout option.
+- [ ] Print rendering for every layout option (PARTIAL: dynamic paper size and margins are applied to the browser print stylesheet; full print/PDF parity still requires browser QA).
 
 **Exit gate:** Page layout settings persist per document/section and match in editor preview and print/PDF output.
 
@@ -172,13 +172,13 @@ A feature must not be marked VERIFIED based only on a successful TypeScript comp
 ## 4. Current status at adoption
 
 - Phase 0: VERIFIED — PR #5 and PR #6 merged; web quality gates and browser E2E passed on PR #6.
-- Phase 1: IN PROGRESS on `manuscript-phase1-page-layout`.
+- Phase 1: IN PROGRESS on `manuscript-phase1-complete`; paper size, orientation, margins, borders/background and page-number controls are implemented, with section/column work still outstanding.
 - Phases 2–7: NOT STARTED.
 - The separate implementation audit remains the detailed feature inventory. This master plan controls order, gates and status.
 - Existing web CI on the working branch passed: 8 unit tests, TypeScript, Vite production build and npm audit (0 vulnerabilities).
 - Vercel preview built successfully.
 - PR #6 web quality gates and browser E2E passed; Windows installer smoke build remains a separate running/release check.
-- `north-production` now includes the merged P0 work.
+- `north-production` remains the baseline for this feature branch; P0 is preserved. The full toolbar is restored without tabs on `manuscript-phase1-complete`.
 
 ## 5. Mandatory update procedure
 
