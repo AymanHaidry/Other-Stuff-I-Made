@@ -236,7 +236,6 @@ export default function App() {
     const defaultSlots = makeSlots(layout.pageNumberPosition);
     commands.updateHeaderContent?.(defaultSlots.headerLeft, defaultSlots.headerRight);
     commands.updateFooterContent?.(defaultSlots.footerLeft, defaultSlots.footerRight);
-    const count = Math.max(1, document.querySelectorAll('.rm-with-pagination .rm-page').length);
     for (let page = 1; page <= count; page += 1) {
       const position = layout.alternatePageNumbers && page % 2 === 0 ? mirror[layout.pageNumberPosition] : layout.pageNumberPosition;
       const slots = page === 1 && !layout.showFirstPageNumber
