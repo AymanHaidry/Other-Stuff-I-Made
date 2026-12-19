@@ -78,7 +78,6 @@ export default function App() {
   const [screen, setScreen] = useState<'library' | 'editor'>('library');
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
-  const [ribbonTab, setRibbonTab] = useState<'Home'|'Insert'|'Layout'>('Home');
   const [docFilter, setDocFilter] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
@@ -574,8 +573,7 @@ export default function App() {
           </div>
         </div>
         {searchOpen && <div className="modal-backdrop find-modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setSearchOpen(false);}}><section className="settings-dialog find-dialog" role="dialog" aria-modal="true" aria-labelledby="find-dialog-title"><header><div><p className="eyebrow">MANUSCRIPT · EDIT</p><h2 id="find-dialog-title">Find and replace</h2></div><button className="icon-btn" onClick={() => setSearchOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Find<input autoFocus placeholder="Search in this document" value={query} onChange={e => setQuery(e.target.value)}/></label><label className="settings-field">Replace with<input placeholder="Replacement text" value={replace} onChange={e => setReplace(e.target.value)}/></label><footer><button className="text-btn" onClick={() => setSearchOpen(false)}>Close</button><button className="secondary-action" onClick={findReplace}>Find next</button><button className="secondary-action" onClick={replaceCurrent}>Replace</button><button className="primary-action" onClick={replaceAll}>Replace all</button></footer></section></div>}
-        <div className="ribbon-tabs" role="tablist" aria-label="Formatting ribbon">{(['Home','Insert','Layout'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={ribbonTab===tab} className={ribbonTab===tab?'active':''} onClick={() => setRibbonTab(tab)}>{tab}</button>)}</div>
-        <div className={`toolbar ribbon-${ribbonTab.toLowerCase()}`} role="toolbar" aria-label={`${ribbonTab} tools`}>
+        <div className="toolbar" role="toolbar" aria-label="Formatting tools">
           <select data-tour="editor-font" data-ribbon="home" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
           <select data-ribbon="home" aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
           <select data-ribbon="home" aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
