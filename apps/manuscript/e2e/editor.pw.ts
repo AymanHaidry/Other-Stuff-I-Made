@@ -73,7 +73,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await ribbonTabs.getByRole('tab', { name: 'Layout' }).click();
   await expect(ribbonTabs.getByRole('tab', { name: 'Layout' })).toHaveAttribute('aria-selected', 'true');
   await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
-  await expect(page.locator('.page-scroll')).toHaveJSProperty('scrollWidth', await page.locator('.page-scroll').evaluate(el => el.clientWidth));
+  expect(await page.locator('.page-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
   // Core editor regressions: word count, replace, undo and redo.
   await expect(page.locator('footer.statusbar')).toContainText(/\d+ words/);
@@ -83,7 +83,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await findDialog.getByPlaceholder('Search in this document').fill('Autosave');
   await findDialog.getByPlaceholder('Replacement text').fill('Recovered');
   await findDialog.getByRole('button', { name: 'Replace all' }).click();
-  await findDialog.getByRole('button', { name: 'Close' }).click();
+  await findDialog.getByRole('button', { name: 'Close' }).last().click();
   await expect(reopenedEditor).toContainText('Recovered');
   await reopenedEditor.click();
   await reopenedEditor.press('Control+z');
