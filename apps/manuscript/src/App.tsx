@@ -201,7 +201,7 @@ export default function App() {
     const widthMm = layout.orientation === 'Landscape' ? baseHeight : baseWidth;
     const heightMm = layout.orientation === 'Landscape' ? baseWidth : baseHeight;
     const margins = { top:mmToPx(layout.marginsMm.top), right:mmToPx(layout.marginsMm.right), bottom:mmToPx(layout.marginsMm.bottom), left:mmToPx(layout.marginsMm.left) };
-    editor.chain().focus().updatePageSize({ width:mmToPx(widthMm), height:mmToPx(heightMm) }).updateMargins(margins).run();
+    editor.chain().focus().updatePageWidth(mmToPx(widthMm)).updatePageHeight(mmToPx(heightMm)).updateMargins(margins).run();
   }, [editor]);
 
   const savePageLayout = async (next: PageLayout) => {
