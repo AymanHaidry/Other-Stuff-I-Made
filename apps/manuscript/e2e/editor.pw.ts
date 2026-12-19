@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('primary editor flow, dialogs and local autosave survive reload', async ({ page }) => {
+  await page.route('https://api.datamuse.com/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ word: 'restored' }]) }));
   await page.goto('/');
   await page.getByRole('button', { name: /New document/i }).click();
 
@@ -61,12 +62,14 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByLabel('Orientation').selectOption('Landscape');
   await pageSetupDialog.getByLabel('Top').fill('20');
   await pageSetupDialog.getByLabel('Show page border').check();
+  await pageSetupDialog.getByLabel('Header / footer colour').fill('#334455');
   await pageSetupDialog.getByLabel('Page number position').selectOption('header-center');
   await pageSetupDialog.getByLabel('Page number format').selectOption('total');
   await pageSetupDialog.getByLabel('Show page number on first page').uncheck();
   await pageSetupDialog.getByLabel('Alternate page-number sides on facing pages').check();
   await pageSetupDialog.getByRole('button', { name: 'Apply layout' }).click();
   await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
+  await expect(page.locator('.page-scroll')).toHaveCSS('--page-width', '1056px');
 
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
   await page.reload();
@@ -106,6 +109,32 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await findDialog.getByRole('button', { name: 'Replace all' }).click();
   await findDialog.getByRole('button', { name: 'Close' }).last().click();
   await expect(reopenedEditor).toContainText('Recovered');
+  await expect(reopenedEditor).toHaveAttribute('spellcheck', 'true');
+  await page.getByTitle('Spellcheck on').click();
+  await expect(reopenedEditor).toHaveAttribute('spellcheck', 'false');
+  await page.getByTitle('Spellcheck off').click();
+  await expect(reopenedEditor).toHaveAttribute('spellcheck', 'true');
+  await reopenedEditor.evaluate(root => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const index = node.textContent?.indexOf('Recovered') ?? -1;
+      if (index >= 0) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + 'Recovered'.length);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        break;
+      }
+    }
+  });
+  await page.getByTitle('Thesaurus').click();
+  const thesaurus = page.getByRole('dialog', { name: 'Thesaurus' });
+  await expect(thesaurus).toBeVisible();
+  await thesaurus.getByRole('button', { name: 'restored' }).click();
+  await expect(reopenedEditor).toContainText('restored');
   await reopenedEditor.click();
   await reopenedEditor.press('Control+z');
   await expect(reopenedEditor).toContainText('Autosave');
@@ -117,7 +146,9 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await page.getByTitle('Print / PDF').click();
   const printLayout = page.locator('style[data-manuscript-print-layout]');
   await expect(printLayout).toContainText('size: 279.4mm 215.9mm');
-  await expect(printLayout).toContainText('margin: 20mm 22mm 25mm 22mm');
+  await expect(printLayout).toContainText('margin: 0;');
+  await expect(printLayout).toContainText('height:215.9mm');
+  await expect(printLayout).toContainText('color:#334455');
 
   // Export must produce a real downloadable file.
   const downloadPromise = page.waitForEvent('download');
