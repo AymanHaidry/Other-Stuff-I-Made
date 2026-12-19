@@ -290,12 +290,18 @@ export default function App() {
   };
 
   const savePageLayout = async (next: PageLayout) => {
+    setSaved('saving');
     pageLayoutRef.current = next;
     setPageLayout(next);
     applyPageLayout(next);
     window.requestAnimationFrame(() => applyPageNumberSettings(next));
     setPageSetupOpen(false);
-    await persist(editor?.getHTML() ?? starter, titleRef.current, pageColorRef.current, next);
+    try {
+      await persist(editor?.getHTML() ?? starter, titleRef.current, pageColorRef.current, next);
+    } catch (error) {
+      setSaved('error');
+      throw error;
+    }
   };
 
   const openPageSetup = () => {
