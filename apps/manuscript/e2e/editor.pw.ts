@@ -64,10 +64,12 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByLabel('Show page border').check();
   await pageSetupDialog.getByLabel('Header / footer colour').evaluate(element => {
     const input = element as HTMLInputElement;
-    input.value = '#334455';
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, '#334455');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
+  await expect(pageSetupDialog.getByLabel('Header / footer colour')).toHaveValue('#334455');
   await pageSetupDialog.getByLabel('Page number position').selectOption('header-center');
   await pageSetupDialog.getByLabel('Page number format').selectOption('total');
   await pageSetupDialog.getByLabel('Show page number on first page').uncheck();
