@@ -78,6 +78,7 @@ export default function App() {
   const [screen, setScreen] = useState<'library' | 'editor'>('library');
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
+  const [ribbonTab, setRibbonTab] = useState<'Home'|'Insert'|'Layout'>('Home');
   const [docFilter, setDocFilter] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
@@ -255,7 +256,7 @@ export default function App() {
     setSaved(navigator.onLine ? 'saved' : 'offline');
   };
   const openDocument = async (doc: ManuscriptDocument) => {
-    if (doc.id === activeIdRef.current) return;
+    if (doc.id === activeIdRef.current && screen === 'editor') return;
     await flushSave();
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
@@ -286,7 +287,7 @@ export default function App() {
       let html = '';
       if (file.name.toLowerCase().endsWith('.docx')) {
         const mammoth = await import('mammoth');
-        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value;
+        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value; if (result.messages.length) console.info('DOCX import notes:', result.messages);
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
       else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
@@ -532,35 +533,36 @@ export default function App() {
             <input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/>
           </div>
         </div>
-        {searchOpen && <div className="findbar"><input placeholder="Find" value={query} onChange={e => setQuery(e.target.value)}/><input placeholder="Replace with" value={replace} onChange={e => setReplace(e.target.value)}/><button className="text-btn" onClick={findReplace}>Find next</button><button className="text-btn" onClick={replaceCurrent}>Replace</button><button className="text-btn" onClick={replaceAll}>Replace all</button><button className="icon-btn small" onClick={() => setSearchOpen(false)}>×</button></div>}
-        <div className="toolbar">
-          <select data-tour="editor-font" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
-          <select aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
-          <select aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
-          <span className="tool-separator"/>
-          <button data-tour="editor-format" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} title="Bold"><Bold size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'selected' : ''} title="Italic"><Italic size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'selected' : ''} title="Underline"><UnderlineIcon size={17}/></button>
-          <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} className={editor.isActive('heading',{level:1}) ? 'selected' : ''} title="Heading 1"><Heading1 size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={editor.isActive('heading',{level:2}) ? 'selected' : ''} title="Heading 2"><Heading2 size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bulleted list"><List size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleOrderedList().run()} title="Numbered list"><ListOrdered size={17}/></button>
-          <button onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Quote"><Quote size={17}/></button>
-          <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo"><Undo2 size={17}/></button>
-          <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 size={17}/></button>
-          <span className="tool-separator"/>
-          <button data-tour="editor-insert" onClick={insertTable} title="Insert table"><TableIcon size={17}/></button>
-          {editor.isActive('table') && <button onClick={configureCurrentTable} title="Table settings"><Settings2 size={16}/></button>}
-          {editor.isActive('image') && <button onClick={configureCurrentImage} title="Image settings"><Settings2 size={16}/></button>}
-          <button onClick={addImage} title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/>
-          <button onClick={addLink} title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} title="Insert emoji"><Smile size={17}/></button>
-          <span className="tool-separator"/>
-          <button onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} title="Justify"><AlignJustify size={16}/></button>
-          <button onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={16}/></button>
-          <label className="color-control" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setMark('textStyle', { color: e.target.value }).run()}/></label>
-          <select aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
+        {searchOpen && <div className="modal-backdrop find-modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setSearchOpen(false);}}><section className="settings-dialog find-dialog" role="dialog" aria-modal="true" aria-labelledby="find-dialog-title"><header><div><p className="eyebrow">MANUSCRIPT · EDIT</p><h2 id="find-dialog-title">Find and replace</h2></div><button className="icon-btn" onClick={() => setSearchOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Find<input autoFocus placeholder="Search in this document" value={query} onChange={e => setQuery(e.target.value)}/></label><label className="settings-field">Replace with<input placeholder="Replacement text" value={replace} onChange={e => setReplace(e.target.value)}/></label><footer><button className="text-btn" onClick={() => setSearchOpen(false)}>Close</button><button className="secondary-action" onClick={findReplace}>Find next</button><button className="secondary-action" onClick={replaceCurrent}>Replace</button><button className="primary-action" onClick={replaceAll}>Replace all</button></footer></section></div>}
+        <div className="ribbon-tabs" role="tablist" aria-label="Formatting ribbon">{(['Home','Insert','Layout'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={ribbonTab===tab} className={ribbonTab===tab?'active':''} onClick={() => setRibbonTab(tab)}>{tab}</button>)}</div>
+        <div className={`toolbar ribbon-${ribbonTab.toLowerCase()}`} role="toolbar" aria-label={`${ribbonTab} tools`}>
+          <select data-tour="editor-font" data-ribbon="home" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
+          <select data-ribbon="home" aria-label="Text style" defaultValue="paragraph" onChange={e => {const v=e.target.value;if(v==='paragraph')editor.chain().focus().setParagraph().run();else editor.chain().focus().setHeading({level:Number(v) as 1|2|3}).run();}}><option value="paragraph">Normal</option><option value="1">Title / H1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select>
+          <select data-ribbon="home" aria-label="Font size" value={fontSize} onChange={e => applyFontSize(e.target.value)}>{FONT_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select>
+          <span data-ribbon="home" className="tool-separator"/>
+          <button data-tour="editor-format" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'selected' : ''} data-ribbon="home" title="Bold"><Bold size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'selected' : ''} data-ribbon="home" title="Italic"><Italic size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'selected' : ''} data-ribbon="home" title="Underline"><UnderlineIcon size={17}/></button>
+          <span data-ribbon="home" className="tool-separator"/>
+          <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} className={editor.isActive('heading',{level:1}) ? 'selected' : ''} data-ribbon="home" title="Heading 1"><Heading1 size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={editor.isActive('heading',{level:2}) ? 'selected' : ''} data-ribbon="home" title="Heading 2"><Heading2 size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleBulletList().run()} data-ribbon="home" title="Bulleted list"><List size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleOrderedList().run()} data-ribbon="home" title="Numbered list"><ListOrdered size={17}/></button>
+          <button onClick={() => editor.chain().focus().toggleBlockquote().run()} data-ribbon="home" title="Quote"><Quote size={17}/></button>
+          <span data-ribbon="home" className="tool-separator"/>
+          <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} data-ribbon="home" title="Undo"><Undo2 size={17}/></button>
+          <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} data-ribbon="home" title="Redo"><Redo2 size={17}/></button>
+          <span data-ribbon="insert" className="tool-separator"/>
+          <button data-tour="editor-insert" onClick={insertTable} data-ribbon="insert" title="Insert table"><TableIcon size={17}/></button>
+          {editor.isActive('table') && <button onClick={configureCurrentTable} data-ribbon="insert" title="Table settings"><Settings2 size={16}/></button>}
+          {editor.isActive('image') && <button onClick={configureCurrentImage} data-ribbon="insert" title="Image settings"><Settings2 size={16}/></button>}
+          <button onClick={addImage} data-ribbon="insert" title="Insert image"><ImagePlus size={17}/></button><input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { void insertImageFile(e.target.files?.[0]); e.currentTarget.value=''; }}/>
+          <button onClick={addLink} data-ribbon="insert" title="Insert / edit hyperlink"><LinkIcon size={17}/></button><button onClick={() => setEmojiOpen(!emojiOpen)} data-ribbon="insert" title="Insert emoji"><Smile size={17}/></button>
+          <span data-ribbon="layout" className="tool-separator"/>
+          <button onClick={() => editor.chain().focus().setTextAlign('left').run()} data-ribbon="layout" title="Align left"><AlignLeft size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('center').run()} data-ribbon="layout" title="Align center"><AlignCenter size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('right').run()} data-ribbon="layout" title="Align right"><AlignRight size={16}/></button><button onClick={() => editor.chain().focus().setTextAlign('justify').run()} data-ribbon="layout" title="Justify"><AlignJustify size={16}/></button>
+          <button onClick={() => editor.chain().focus().toggleSubscript().run()} data-ribbon="layout" title="Subscript"><SubscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleSuperscript().run()} data-ribbon="layout" title="Superscript"><SuperscriptIcon size={16}/></button><button onClick={() => editor.chain().focus().toggleHighlight().run()} data-ribbon="layout" title="Highlight"><Highlighter size={16}/></button>
+          <label className="color-control" data-ribbon="layout" title="Text colour"><Palette size={15}/><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={e => editor.chain().focus().setMark('textStyle', { color: e.target.value }).run()}/></label>
+          <select data-ribbon="layout" aria-label="Line spacing" defaultValue="1.5" onChange={e => applyLineHeight(e.target.value)}><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select>
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}

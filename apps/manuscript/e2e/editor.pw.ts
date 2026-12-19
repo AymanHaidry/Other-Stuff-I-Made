@@ -12,6 +12,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await editor.fill('Autosave survives a browser reload.');
 
   // Table insertion dialog must mount inside the editor screen and insert a real table.
+  await page.getByRole('tab', { name: 'Insert' }).click();
   await page.getByTitle('Insert table').click();
   const tableDialog = page.getByRole('dialog', { name: 'Table settings' });
   await expect(tableDialog).toBeVisible();
@@ -64,12 +65,27 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
   await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
 
+  // Ribbon tabs are keyboard/screen-reader labelled and expose one tool group at a time.
+  const ribbonTabs = page.getByRole('tablist', { name: 'Formatting ribbon' });
+  await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
+  await expect(ribbonTabs.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  await ribbonTabs.getByRole('tab', { name: 'Insert' }).click();
+  await expect(ribbonTabs.getByRole('tab', { name: 'Insert' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTitle('Insert table')).toBeVisible();
+  await ribbonTabs.getByRole('tab', { name: 'Layout' }).click();
+  await expect(ribbonTabs.getByRole('tab', { name: 'Layout' })).toHaveAttribute('aria-selected', 'true');
+  await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
+  expect(await page.locator('.page-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
   // Core editor regressions: word count, replace, undo and redo.
   await expect(page.locator('footer.statusbar')).toContainText(/\d+ words/);
   await page.getByRole('button', { name: 'Find' }).click();
-  await page.getByPlaceholder('Find').fill('Autosave');
-  await page.getByPlaceholder('Replace with').fill('Recovered');
-  await page.getByRole('button', { name: 'Replace all' }).click();
+  const findDialog = page.getByRole('dialog', { name: 'Find and replace' });
+  await expect(findDialog).toBeVisible();
+  await findDialog.getByPlaceholder('Search in this document').fill('Autosave');
+  await findDialog.getByPlaceholder('Replacement text').fill('Recovered');
+  await findDialog.getByRole('button', { name: 'Replace all' }).click();
+  await findDialog.getByRole('button', { name: 'Close' }).last().click();
   await expect(reopenedEditor).toContainText('Recovered');
   await reopenedEditor.click();
   await reopenedEditor.press('Control+z');
@@ -99,4 +115,8 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   // Explicitly verify the editor's Documents control returns to the library.
   await page.getByRole('button', { name: 'Documents' }).click();
   await expect(page.getByRole('heading', { name: 'Good writing starts here.' })).toBeVisible();
+  // Theme changes in the library must not leave the previously active document guard stuck.
+  await page.getByRole('button', { name: 'Toggle appearance' }).click();
+  await page.getByRole('button', { name: /Imported note/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Imported note');
 });
