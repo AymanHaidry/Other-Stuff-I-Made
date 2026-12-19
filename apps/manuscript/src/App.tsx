@@ -13,7 +13,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
 import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
-import { db, saveDocument, type ManuscriptDocument } from './db';
+import { db, saveDocument, DEFAULT_PAGE_LAYOUT, type ManuscriptDocument, type PageLayout } from './db';
 import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette, Settings2, X, Check } from 'lucide-react';
 
@@ -96,6 +96,10 @@ export default function App() {
   const [pageDesignOpen, setPageDesignOpen] = useState(false);
   const [pageColor, setPageColor] = useState('#ffffff');
   const pageColorRef = useRef('#ffffff');
+  const [pageSetupOpen, setPageSetupOpen] = useState(false);
+  const [pageLayout, setPageLayout] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
+  const [pageLayoutDraft, setPageLayoutDraft] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
+  const pageLayoutRef = useRef<PageLayout>(DEFAULT_PAGE_LAYOUT);
   const [watermarkText, setWatermarkText] = useState(() => localStorage.getItem('manuscript-watermark-text') || '');
   const [watermarkOpacity, setWatermarkOpacity] = useState(() => Number(localStorage.getItem('manuscript-watermark-opacity') || '0.12'));
   const [watermarkColor, setWatermarkColor] = useState(() => localStorage.getItem('manuscript-watermark-color') || '#9a9a9a');
@@ -167,13 +171,13 @@ export default function App() {
     target?.classList.add('tour-highlight');
     return () => target?.classList.remove('tour-highlight');
   }, [tutorialStep, screen]);
-  const persist = useCallback(async (html: string, nextTitle = titleRef.current, nextPageColor = pageColorRef.current) => {
+  const persist = useCallback(async (html: string, nextTitle = titleRef.current, nextPageColor = pageColorRef.current, nextPageLayout = pageLayoutRef.current) => {
     const id = activeIdRef.current;
     if (!id) return;
     saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
       const now = Date.now();
       const previous = await db.documents.get(id);
-      await saveDocument({ id, title: nextTitle, content: html, pageColor: nextPageColor, createdAt: previous?.createdAt ?? now, updatedAt: now });
+      await saveDocument({ id, title: nextTitle, content: html, pageColor: nextPageColor, pageLayout: nextPageLayout, createdAt: previous?.createdAt ?? now, updatedAt: now });
       if (activeIdRef.current === id) {
         setSaved(navigator.onLine ? 'saved' : 'offline');
         setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
@@ -186,8 +190,32 @@ export default function App() {
   const flushSave = useCallback(async () => {
     window.clearTimeout(saveTimer.current);
     if (!editor || !activeIdRef.current) return;
-    await persist(editor.getHTML(), titleRef.current, pageColorRef.current);
+    await persist(editor.getHTML(), titleRef.current, pageColorRef.current, pageLayoutRef.current);
   }, [editor, persist]);
+
+  const applyPageLayout = useCallback((layout: PageLayout) => {
+    if (!editor) return;
+    const mmToPx = (mm: number) => Math.round(mm * 96 / 25.4);
+    const baseWidth = layout.size === 'A4' ? 210 : layout.size === 'Letter' || layout.size === 'Legal' ? 215.9 : layout.customWidthMm;
+    const baseHeight = layout.size === 'A4' ? 297 : layout.size === 'Letter' ? 279.4 : layout.size === 'Legal' ? 355.6 : layout.customHeightMm;
+    const widthMm = layout.orientation === 'Landscape' ? baseHeight : baseWidth;
+    const heightMm = layout.orientation === 'Landscape' ? baseWidth : baseHeight;
+    const margins = { top:mmToPx(layout.marginsMm.top), right:mmToPx(layout.marginsMm.right), bottom:mmToPx(layout.marginsMm.bottom), left:mmToPx(layout.marginsMm.left) };
+    editor.chain().focus().updatePageSize({ width:mmToPx(widthMm), height:mmToPx(heightMm) }).updateMargins(margins).run();
+  }, [editor]);
+
+  const savePageLayout = async (next: PageLayout) => {
+    pageLayoutRef.current = next;
+    setPageLayout(next);
+    applyPageLayout(next);
+    setPageSetupOpen(false);
+    await persist(editor?.getHTML() ?? starter, titleRef.current, pageColorRef.current, next);
+  };
+
+  const openPageSetup = () => {
+    setPageLayoutDraft(pageLayout);
+    setPageSetupOpen(true);
+  };
 
   useEffect(() => {
     if (!editor) return;
@@ -219,7 +247,10 @@ export default function App() {
     setTitle(active.title);
     pageColorRef.current = active.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
-  }, [activeId]);
+    pageLayoutRef.current = active.pageLayout || DEFAULT_PAGE_LAYOUT;
+    setPageLayout(pageLayoutRef.current);
+    applyPageLayout(pageLayoutRef.current);
+  }, [activeId, applyPageLayout]);
 
   useEffect(() => {
     const update = () => setSaved(navigator.onLine ? 'saved' : 'offline');
@@ -242,12 +273,15 @@ export default function App() {
   const createDocument = async () => {
     await flushSave();
     const now = Date.now();
-    const doc = { id: makeId(), title: 'Untitled document', content: starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
+    const doc = { id: makeId(), title: 'Untitled document', content: starter, pageColor: '#ffffff', pageLayout: DEFAULT_PAGE_LAYOUT, createdAt: now, updatedAt: now };
     await saveDocument(doc);
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
     pageColorRef.current = doc.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
+    pageLayoutRef.current = DEFAULT_PAGE_LAYOUT;
+    setPageLayout(DEFAULT_PAGE_LAYOUT);
+    applyPageLayout(DEFAULT_PAGE_LAYOUT);
     setScreen('editor');
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setActiveId(doc.id);
@@ -262,6 +296,9 @@ export default function App() {
     titleRef.current = doc.title;
     pageColorRef.current = doc.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
+    pageLayoutRef.current = doc.pageLayout || DEFAULT_PAGE_LAYOUT;
+    setPageLayout(pageLayoutRef.current);
+    applyPageLayout(pageLayoutRef.current);
     setScreen('editor');
     setActiveId(doc.id);
     setTitle(doc.title);
@@ -293,12 +330,15 @@ export default function App() {
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
       await flushSave();
       const now = Date.now();
-      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
+      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', pageLayout: DEFAULT_PAGE_LAYOUT, createdAt: now, updatedAt: now };
       await saveDocument(doc);
       activeIdRef.current = doc.id;
       titleRef.current = doc.title;
       pageColorRef.current = doc.pageColor;
       setPageColor(doc.pageColor);
+      pageLayoutRef.current = DEFAULT_PAGE_LAYOUT;
+      setPageLayout(DEFAULT_PAGE_LAYOUT);
+      applyPageLayout(DEFAULT_PAGE_LAYOUT);
       setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
       setScreen('editor');
       setActiveId(doc.id); setTitle(doc.title);
