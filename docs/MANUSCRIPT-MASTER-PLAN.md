@@ -3,7 +3,7 @@
 
 **Product:** Skeyedier North — Manuscript  
 **Baseline branch:** `north-production`  
-**Working branch:** `manuscript-phase1-page-layout`  
+**Working branch:** `manuscript-phase1-complete`  
 **Rule:** This document is the single source of truth for scope and completion. It supersedes informal feature summaries.
 
 ---
