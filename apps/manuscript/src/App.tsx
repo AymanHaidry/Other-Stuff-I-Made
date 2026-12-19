@@ -275,9 +275,9 @@ export default function App() {
     const style = document.createElement('style');
     style.dataset.manuscriptPrintLayout = 'true';
     style.textContent = `@media print {
-      @page { size: ${widthMm}mm ${heightMm}mm; margin: ${top}mm ${right}mm ${bottom}mm ${left}mm; }
+      @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
       .rm-with-pagination { width:100%!important; max-width:none!important; margin:0!important; }
-      .rm-with-pagination .rm-page { width:100%!important; max-width:none!important; min-height:0!important; box-shadow:none!important; margin:0!important; break-after:page; page-break-after:always; }
+      .rm-with-pagination .rm-page { width:100%!important; max-width:none!important; height:${heightMm}mm!important; min-height:${heightMm}mm!important; box-sizing:border-box!important; box-shadow:none!important; margin:0!important; break-after:page; page-break-after:always; }
       .rm-with-pagination .rm-page:last-child { break-after:auto; page-break-after:auto; }
       .rm-with-pagination .rm-page-header,.rm-with-pagination .rm-page-footer { color:${pageLayout.headerFooterColor || '#777777'}!important; }
       .rm-with-pagination .rm-page { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
