@@ -606,7 +606,7 @@ export default function App() {
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
-          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
+          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`,'--page-border':pageLayout.border?`1px solid ${pageLayout.borderColor}`:'0'} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
           {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
             {contextMenu.type === 'image' ? <>
