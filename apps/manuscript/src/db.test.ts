@@ -49,6 +49,29 @@ describe('Manuscript local document store', () => {
     });
   });
 
+  it('persists per-document page layout settings', async () => {
+    const now = Date.now();
+    await saveDocument({
+      id: 'document-page-layout',
+      title: 'Landscape letter',
+      content: '<p>Page layout.</p>',
+      pageLayout: {
+        size: 'Letter',
+        orientation: 'Landscape',
+        customWidthMm: 210,
+        customHeightMm: 297,
+        marginsMm: { top: 20, right: 18, bottom: 20, left: 18 },
+        border: true,
+        borderColor: '#aabbcc',
+      },
+      createdAt: now,
+      updatedAt: now,
+    });
+    await expect(db.documents.get('document-page-layout')).resolves.toMatchObject({
+      pageLayout: { size: 'Letter', orientation: 'Landscape', marginsMm: { top: 20, left: 18 }, border: true },
+    });
+  });
+
   it('normalises an empty title without losing content', async () => {
     const now = Date.now();
     await saveDocument({

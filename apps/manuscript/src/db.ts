@@ -1,10 +1,31 @@
 import Dexie, { type Table } from 'dexie';
 
+export type PageLayout = {
+  size: 'A4' | 'Letter' | 'Legal' | 'Custom';
+  orientation: 'Portrait' | 'Landscape';
+  customWidthMm: number;
+  customHeightMm: number;
+  marginsMm: { top: number; right: number; bottom: number; left: number };
+  border: boolean;
+  borderColor: string;
+};
+
+export const DEFAULT_PAGE_LAYOUT: PageLayout = {
+  size: 'A4',
+  orientation: 'Portrait',
+  customWidthMm: 210,
+  customHeightMm: 297,
+  marginsMm: { top: 25, right: 22, bottom: 25, left: 22 },
+  border: false,
+  borderColor: '#d6d6d8',
+};
+
 export type ManuscriptDocument = {
   id: string;
   title: string;
   content: string;
   pageColor?: string;
+  pageLayout?: PageLayout;
   updatedAt: number;
   createdAt: number;
 };

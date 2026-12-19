@@ -3,7 +3,7 @@
 
 **Product:** Skeyedier North — Manuscript  
 **Baseline branch:** `north-production`  
-**Working branch:** `manuscript-audit-page-design`  
+**Working branch:** `manuscript-phase1-page-layout`  
 **Rule:** This document is the single source of truth for scope and completion. It supersedes informal feature summaries.
 
 ---
@@ -30,11 +30,17 @@ Do not skip ahead. Each phase must pass its exit gate before the next begins. Wo
 - [x] Add per-document page colour presets and custom colour.
 - [x] Persist page colour in IndexedDB.
 - [x] Add a persistence regression test.
-- [ ] Verify table insertion dialog opens in a real browser.
-- [ ] Verify table settings, image settings and watermark dialogs open and close correctly.
-- [ ] Add browser end-to-end tests for create, open, edit, autosave, reload and return to library.
-- [ ] Add regression tests for undo/redo, word count, find/replace, import/export and pagination.
-- [ ] Fix every regression found before proceeding.
+- [x] Verify table insertion dialog opens in a real browser.
+- [x] Verify table settings, image settings and watermark dialogs open and close correctly.
+- [x] Add browser end-to-end tests for create, open, edit, autosave, reload and return to library.
+- [x] Add regression tests for undo/redo, word count, find/replace, import/export and pagination.
+- [x] Fix every regression found before proceeding.
+- [x] Fit the editor canvas to the viewport and remove horizontal overflow.
+- [x] Apply page colour consistently to paginated pages and footer/header text.
+- [x] Fix document reopening after a library appearance change.
+- [x] Move Find & Replace into an animated accessible dialog.
+- [x] Organise tools into Home, Insert and Layout ribbon tabs.
+- [x] Add motion polish with reduced-motion support.
 
 **Exit gate:** No known broken primary workflow; all editor dialogs have automated or documented manual verification.
 
@@ -165,13 +171,14 @@ A feature must not be marked VERIFIED based only on a successful TypeScript comp
 
 ## 4. Current status at adoption
 
-- Phase 0: IN PROGRESS.
-- Phases 1–7: NOT STARTED.
+- Phase 0: VERIFIED — PR #5 and PR #6 merged; web quality gates and browser E2E passed on PR #6.
+- Phase 1: IN PROGRESS on `manuscript-phase1-page-layout`.
+- Phases 2–7: NOT STARTED.
 - The separate implementation audit remains the detailed feature inventory. This master plan controls order, gates and status.
 - Existing web CI on the working branch passed: 8 unit tests, TypeScript, Vite production build and npm audit (0 vulnerabilities).
 - Vercel preview built successfully.
-- Windows installer smoke build and real browser interaction checks are not yet verified.
-- The current production branch has not been changed by this plan.
+- PR #6 web quality gates and browser E2E passed; Windows installer smoke build remains a separate running/release check.
+- `north-production` now includes the merged P0 work.
 
 ## 5. Mandatory update procedure
 

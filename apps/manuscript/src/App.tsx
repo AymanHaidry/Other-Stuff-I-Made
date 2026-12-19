@@ -13,7 +13,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
 import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
-import { db, saveDocument, type ManuscriptDocument } from './db';
+import { db, saveDocument, DEFAULT_PAGE_LAYOUT, type ManuscriptDocument, type PageLayout } from './db';
 import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette, Settings2, X, Check } from 'lucide-react';
 
@@ -96,6 +96,10 @@ export default function App() {
   const [pageDesignOpen, setPageDesignOpen] = useState(false);
   const [pageColor, setPageColor] = useState('#ffffff');
   const pageColorRef = useRef('#ffffff');
+  const [pageSetupOpen, setPageSetupOpen] = useState(false);
+  const [pageLayout, setPageLayout] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
+  const [pageLayoutDraft, setPageLayoutDraft] = useState<PageLayout>(DEFAULT_PAGE_LAYOUT);
+  const pageLayoutRef = useRef<PageLayout>(DEFAULT_PAGE_LAYOUT);
   const [watermarkText, setWatermarkText] = useState(() => localStorage.getItem('manuscript-watermark-text') || '');
   const [watermarkOpacity, setWatermarkOpacity] = useState(() => Number(localStorage.getItem('manuscript-watermark-opacity') || '0.12'));
   const [watermarkColor, setWatermarkColor] = useState(() => localStorage.getItem('manuscript-watermark-color') || '#9a9a9a');
@@ -167,13 +171,13 @@ export default function App() {
     target?.classList.add('tour-highlight');
     return () => target?.classList.remove('tour-highlight');
   }, [tutorialStep, screen]);
-  const persist = useCallback(async (html: string, nextTitle = titleRef.current, nextPageColor = pageColorRef.current) => {
+  const persist = useCallback(async (html: string, nextTitle = titleRef.current, nextPageColor = pageColorRef.current, nextPageLayout = pageLayoutRef.current) => {
     const id = activeIdRef.current;
     if (!id) return;
     saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
       const now = Date.now();
       const previous = await db.documents.get(id);
-      await saveDocument({ id, title: nextTitle, content: html, pageColor: nextPageColor, createdAt: previous?.createdAt ?? now, updatedAt: now });
+      await saveDocument({ id, title: nextTitle, content: html, pageColor: nextPageColor, pageLayout: nextPageLayout, createdAt: previous?.createdAt ?? now, updatedAt: now });
       if (activeIdRef.current === id) {
         setSaved(navigator.onLine ? 'saved' : 'offline');
         setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
@@ -186,8 +190,32 @@ export default function App() {
   const flushSave = useCallback(async () => {
     window.clearTimeout(saveTimer.current);
     if (!editor || !activeIdRef.current) return;
-    await persist(editor.getHTML(), titleRef.current, pageColorRef.current);
+    await persist(editor.getHTML(), titleRef.current, pageColorRef.current, pageLayoutRef.current);
   }, [editor, persist]);
+
+  const applyPageLayout = useCallback((layout: PageLayout) => {
+    if (!editor) return;
+    const mmToPx = (mm: number) => Math.round(mm * 96 / 25.4);
+    const baseWidth = layout.size === 'A4' ? 210 : layout.size === 'Letter' || layout.size === 'Legal' ? 215.9 : layout.customWidthMm;
+    const baseHeight = layout.size === 'A4' ? 297 : layout.size === 'Letter' ? 279.4 : layout.size === 'Legal' ? 355.6 : layout.customHeightMm;
+    const widthMm = layout.orientation === 'Landscape' ? baseHeight : baseWidth;
+    const heightMm = layout.orientation === 'Landscape' ? baseWidth : baseHeight;
+    const margins = { top:mmToPx(layout.marginsMm.top), right:mmToPx(layout.marginsMm.right), bottom:mmToPx(layout.marginsMm.bottom), left:mmToPx(layout.marginsMm.left) };
+    editor.chain().focus().updatePageWidth(mmToPx(widthMm)).updatePageHeight(mmToPx(heightMm)).updateMargins(margins).run();
+  }, [editor]);
+
+  const savePageLayout = async (next: PageLayout) => {
+    pageLayoutRef.current = next;
+    setPageLayout(next);
+    applyPageLayout(next);
+    setPageSetupOpen(false);
+    await persist(editor?.getHTML() ?? starter, titleRef.current, pageColorRef.current, next);
+  };
+
+  const openPageSetup = () => {
+    setPageLayoutDraft(pageLayout);
+    setPageSetupOpen(true);
+  };
 
   useEffect(() => {
     if (!editor) return;
@@ -219,7 +247,10 @@ export default function App() {
     setTitle(active.title);
     pageColorRef.current = active.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
-  }, [activeId]);
+    pageLayoutRef.current = active.pageLayout || DEFAULT_PAGE_LAYOUT;
+    setPageLayout(pageLayoutRef.current);
+    applyPageLayout(pageLayoutRef.current);
+  }, [activeId, applyPageLayout]);
 
   useEffect(() => {
     const update = () => setSaved(navigator.onLine ? 'saved' : 'offline');
@@ -242,12 +273,15 @@ export default function App() {
   const createDocument = async () => {
     await flushSave();
     const now = Date.now();
-    const doc = { id: makeId(), title: 'Untitled document', content: starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
+    const doc = { id: makeId(), title: 'Untitled document', content: starter, pageColor: '#ffffff', pageLayout: DEFAULT_PAGE_LAYOUT, createdAt: now, updatedAt: now };
     await saveDocument(doc);
     activeIdRef.current = doc.id;
     titleRef.current = doc.title;
     pageColorRef.current = doc.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
+    pageLayoutRef.current = DEFAULT_PAGE_LAYOUT;
+    setPageLayout(DEFAULT_PAGE_LAYOUT);
+    applyPageLayout(DEFAULT_PAGE_LAYOUT);
     setScreen('editor');
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setActiveId(doc.id);
@@ -262,6 +296,9 @@ export default function App() {
     titleRef.current = doc.title;
     pageColorRef.current = doc.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
+    pageLayoutRef.current = doc.pageLayout || DEFAULT_PAGE_LAYOUT;
+    setPageLayout(pageLayoutRef.current);
+    applyPageLayout(pageLayoutRef.current);
     setScreen('editor');
     setActiveId(doc.id);
     setTitle(doc.title);
@@ -293,12 +330,15 @@ export default function App() {
       else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
       await flushSave();
       const now = Date.now();
-      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', createdAt: now, updatedAt: now };
+      const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', pageLayout: DEFAULT_PAGE_LAYOUT, createdAt: now, updatedAt: now };
       await saveDocument(doc);
       activeIdRef.current = doc.id;
       titleRef.current = doc.title;
       pageColorRef.current = doc.pageColor;
       setPageColor(doc.pageColor);
+      pageLayoutRef.current = DEFAULT_PAGE_LAYOUT;
+      setPageLayout(DEFAULT_PAGE_LAYOUT);
+      applyPageLayout(DEFAULT_PAGE_LAYOUT);
       setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
       setScreen('editor');
       setActiveId(doc.id); setTitle(doc.title);
@@ -526,7 +566,7 @@ export default function App() {
           <div className="document-actions">
             <button className="text-btn" onClick={() => setSearchOpen(!searchOpen)}><Search size={15}/> Find</button>
             <button className="text-btn" onClick={() => fileRef.current?.click()}><Upload size={15}/> Open</button>
-            <button className="text-btn" onClick={() => setPageDesignOpen(true)}><Palette size={15}/> Page design</button><button className="text-btn" onClick={() => setWatermarkOpen(true)}><Settings2 size={15}/> Watermark</button>
+            <button className="text-btn" onClick={openPageSetup}><Settings2 size={15}/> Page setup</button><button className="text-btn" onClick={() => setPageDesignOpen(true)}><Palette size={15}/> Page design</button><button className="text-btn" onClick={() => setWatermarkOpen(true)}><Settings2 size={15}/> Watermark</button>
             <button className="text-btn" onClick={() => void exportDocx()}><Download size={15}/> DOCX</button>
             <button className="text-btn" onClick={exportText}>TXT</button>
             <button className="text-btn" onClick={exportHtml}>HTML</button>
@@ -566,7 +606,7 @@ export default function App() {
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
-          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`} as React.CSSProperties}>
+          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`,'--page-border':pageLayout.border?`1px solid ${pageLayout.borderColor}`:'0'} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
           {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
             {contextMenu.type === 'image' ? <>
@@ -585,12 +625,13 @@ export default function App() {
             </>}
           </div>}
         </div>
-        <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>A4 · 100%</span></footer>
+        <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>{pageLayout.size} · {pageLayout.orientation} · 100%</span></footer>
       </section>
     </div>
     {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
     {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
     {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
+    {pageSetupOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setPageSetupOpen(false);}}><section className="settings-dialog page-setup-dialog" role="dialog" aria-modal="true" aria-labelledby="page-setup-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE LAYOUT</p><h2 id="page-setup-title">Page setup</h2></div><button className="icon-btn" onClick={() => setPageSetupOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Choose the paper format and margins. Settings are saved with this document and applied to the live page layout.</p><div className="settings-grid"><label>Paper size<select value={pageLayoutDraft.size} onChange={e=>setPageLayoutDraft(v=>({...v,size:e.target.value as PageLayout['size']}))}><option value="A4">A4</option><option value="Letter">Letter</option><option value="Legal">Legal</option><option value="Custom">Custom</option></select></label><label>Orientation<select value={pageLayoutDraft.orientation} onChange={e=>setPageLayoutDraft(v=>({...v,orientation:e.target.value as PageLayout['orientation']}))}><option value="Portrait">Portrait</option><option value="Landscape">Landscape</option></select></label>{pageLayoutDraft.size==='Custom' && <><label>Width (mm)<input type="number" min="100" max="500" value={pageLayoutDraft.customWidthMm} onChange={e=>setPageLayoutDraft(v=>({...v,customWidthMm:Number(e.target.value)}))}/></label><label>Height (mm)<input type="number" min="100" max="700" value={pageLayoutDraft.customHeightMm} onChange={e=>setPageLayoutDraft(v=>({...v,customHeightMm:Number(e.target.value)}))}/></label></>}</div><p className="settings-section-title">Margins (mm)</p><div className="settings-grid page-margin-grid">{(['top','right','bottom','left'] as const).map(side=><label key={side}>{side[0].toUpperCase()+side.slice(1)}<input type="number" min="0" max="60" step="1" value={pageLayoutDraft.marginsMm[side]} onChange={e=>setPageLayoutDraft(v=>({...v,marginsMm:{...v.marginsMm,[side]:Number(e.target.value)}}))}/></label>)}</div><label className="settings-check"><input type="checkbox" checked={pageLayoutDraft.border} onChange={e=>setPageLayoutDraft(v=>({...v,border:e.target.checked}))}/> Show page border</label>{pageLayoutDraft.border && <label className="settings-field">Border colour<input type="color" value={pageLayoutDraft.borderColor} onChange={e=>setPageLayoutDraft(v=>({...v,borderColor:e.target.value}))}/></label>}<footer><button className="text-btn" onClick={()=>setPageSetupOpen(false)}>Cancel</button><button className="secondary-action" onClick={()=>{setPageLayoutDraft(DEFAULT_PAGE_LAYOUT);void savePageLayout(DEFAULT_PAGE_LAYOUT);}}>Reset</button><button className="primary-action" onClick={()=>void savePageLayout(pageLayoutDraft)}><Check size={15}/> Apply layout</button></footer></section></div>}
     {pageDesignOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setPageDesignOpen(false);}}><section className="settings-dialog page-design-dialog" role="dialog" aria-modal="true" aria-labelledby="page-design-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="page-design-title">Page colour</h2></div><button className="icon-btn" onClick={() => setPageDesignOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Choose a paper tone for this document. The setting is saved with the document on this device.</p><div className="page-colour-swatches">{[{name:'White',value:'#ffffff'},{name:'Warm white',value:'#fffdf7'},{name:'Ivory',value:'#f7f1e3'},{name:'Soft grey',value:'#f1f1ef'},{name:'Pale blue',value:'#eef4fb'},{name:'Pale green',value:'#eff5ed'},{name:'Pale rose',value:'#fbf0f1'},{name:'Pale yellow',value:'#fff8df'}].map(option=><button key={option.value} type="button" className={pageColor.toLowerCase()===option.value?'selected':''} onClick={()=>changePageColor(option.value)} aria-label={option.name} title={option.name} style={{'--swatch':option.value} as React.CSSProperties}><span/>{option.name}</button>)}</div><label className="settings-field page-custom-colour">Custom paper colour<input type="color" value={pageColor} onChange={e=>changePageColor(e.target.value)}/></label><footer><button className="secondary-action" onClick={()=>{changePageColor('#ffffff');setPageDesignOpen(false);}}>Reset to white</button><button className="primary-action" onClick={()=>setPageDesignOpen(false)}><Check size={15}/> Done</button></footer></section></div>}
     {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
