@@ -12,6 +12,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await editor.fill('Autosave survives a browser reload.');
 
   // Table insertion dialog must mount inside the editor screen and insert a real table.
+  await page.getByRole('tab', { name: 'Insert' }).click();
   await page.getByTitle('Insert table').click();
   const tableDialog = page.getByRole('dialog', { name: 'Table settings' });
   await expect(tableDialog).toBeVisible();
@@ -66,6 +67,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
 
   // Ribbon tabs are keyboard/screen-reader labelled and expose one tool group at a time.
   const ribbonTabs = page.getByRole('tablist', { name: 'Formatting ribbon' });
+  await ribbonTabs.getByRole('tab', { name: 'Home' }).click();
   await expect(ribbonTabs.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
   await ribbonTabs.getByRole('tab', { name: 'Insert' }).click();
   await expect(ribbonTabs.getByRole('tab', { name: 'Insert' })).toHaveAttribute('aria-selected', 'true');
