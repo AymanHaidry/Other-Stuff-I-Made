@@ -13,7 +13,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
 import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
-import { db, saveDocument, DEFAULT_PAGE_LAYOUT, type ManuscriptDocument, type PageLayout } from './db';
+import { db, saveDocument, DEFAULT_PAGE_LAYOUT, normalizePageLayout, type ManuscriptDocument, type PageLayout } from './db';
 import { createDocxBlob } from './lib/docx-export';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette, Settings2, X, Check } from 'lucide-react';
 
@@ -321,7 +321,7 @@ export default function App() {
     setTitle(active.title);
     pageColorRef.current = active.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
-    pageLayoutRef.current = active.pageLayout || DEFAULT_PAGE_LAYOUT;
+    pageLayoutRef.current = normalizePageLayout(active.pageLayout);
     setPageLayout(pageLayoutRef.current);
     applyPageLayout(pageLayoutRef.current);
     window.requestAnimationFrame(() => applyPageNumberSettings(pageLayoutRef.current));
@@ -371,7 +371,7 @@ export default function App() {
     titleRef.current = doc.title;
     pageColorRef.current = doc.pageColor || '#ffffff';
     setPageColor(pageColorRef.current);
-    pageLayoutRef.current = doc.pageLayout || DEFAULT_PAGE_LAYOUT;
+    pageLayoutRef.current = normalizePageLayout(doc.pageLayout);
     setPageLayout(pageLayoutRef.current);
     applyPageLayout(pageLayoutRef.current);
     setScreen('editor');
