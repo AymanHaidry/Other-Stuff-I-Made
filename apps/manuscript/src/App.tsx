@@ -11,7 +11,7 @@ import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TablePlus, TableRowPlus, TableHeaderPlus, TableCellPlus } from 'tiptap-table-plus';
-import { PaginationPlus } from 'tiptap-pagination-plus';
+import { PaginationPlus } from './lib/pagination-plus/PaginationPlus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, DEFAULT_PAGE_LAYOUT, normalizePageLayout, type ManuscriptDocument, type PageLayout } from './db';
 import { createDocxBlob } from './lib/docx-export';
