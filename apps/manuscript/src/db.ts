@@ -9,6 +9,8 @@ export type PageLayout = {
   border: boolean;
   borderColor: string;
   headerFooterColor: string;
+  headerText: string;
+  footerText: string;
   pageNumberPosition: 'header-left' | 'header-center' | 'header-right' | 'footer-left' | 'footer-center' | 'footer-right';
   pageNumberFormat: 'number' | 'label' | 'total';
   showFirstPageNumber: boolean;
@@ -24,6 +26,8 @@ export const DEFAULT_PAGE_LAYOUT: PageLayout = {
   border: false,
   borderColor: '#d6d6d8',
   headerFooterColor: '#777777',
+  headerText: '',
+  footerText: '',
   pageNumberPosition: 'footer-right',
   pageNumberFormat: 'label',
   showFirstPageNumber: true,
