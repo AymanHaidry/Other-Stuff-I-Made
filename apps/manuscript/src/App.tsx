@@ -291,23 +291,19 @@ export default function App() {
       const right = position.endsWith('right') ? value : '';
       return { headerLeft: isHeader ? left : headerBase, headerRight: isHeader ? right : '', footerLeft: isHeader ? footerBase : left, footerRight: isHeader ? '' : right };
     };
-    const mirror: Record<PageLayout['pageNumberPosition'], PageLayout['pageNumberPosition']> = {
-      'header-left':'header-right','header-center':'header-center','header-right':'header-left',
-      'footer-left':'footer-right','footer-center':'footer-center','footer-right':'footer-left',
-    };
+
+    // Keep the shared header/footer configuration global. Only page one needs
+    // an override (to support hiding its number); creating a custom entry for
+    // every page makes PaginationPlus repeatedly re-measure page decorations
+    // while the page count is changing, which can cascade into endless pages.
     const defaults = makeSlots(layout.pageNumberPosition);
+    const firstPage = makeSlots(layout.pageNumberPosition, layout.showFirstPageNumber);
     const chain = editor.chain() as any;
     chain.updateHeaderContent(defaults.headerLeft, defaults.headerRight);
     chain.updateFooterContent(defaults.footerLeft, defaults.footerRight);
-    for (let page = 1; page <= count; page += 1) {
-      const position = layout.alternatePageNumbers && page % 2 === 0 ? mirror[layout.pageNumberPosition] : layout.pageNumberPosition;
-      const slots = makeSlots(position, !(page === 1 && !layout.showFirstPageNumber));
-      chain.updateHeaderContent(slots.headerLeft, slots.headerRight, page);
-      chain.updateFooterContent(slots.footerLeft, slots.footerRight, page);
-    }
+    chain.updateHeaderContent(firstPage.headerLeft, firstPage.headerRight, 1);
+    chain.updateFooterContent(firstPage.footerLeft, firstPage.footerRight, 1);
     chain.run();
-    // Force PaginationPlus to consume its mutated storage and rebuild decorations.
-    editor.view.dispatch(editor.state.tr.setMeta('manuscript-pagination-refresh', 'header-footer'));
   }, [editor]);
 
   useEffect(() => {
