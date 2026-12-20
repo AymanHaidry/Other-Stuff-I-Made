@@ -822,7 +822,7 @@ body { overflow:hidden; background:#fff; }
   color:#92929a; font:9px/16px system-ui,sans-serif; letter-spacing:.08em; white-space:nowrap;
 }
 .manuscript-columns {
-  column-count:attr(data-manuscript-columns number, 2); column-gap:28px; column-rule:1px solid rgba(120,120,128,.18);
+  column-count:2; column-gap:28px; column-rule:1px solid rgba(120,120,128,.18);
 }
 .manuscript-columns > * { break-inside:avoid; }
 .manuscript-column-break { display:block; break-before:column; column-break-before:always; height:0; }

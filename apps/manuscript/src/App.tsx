@@ -67,7 +67,10 @@ const ColumnLayout = Node.create({
   isolating: true,
   addAttributes() { return { columns: { default: 2, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-manuscript-columns') || 2), renderHTML: attrs => ({ 'data-manuscript-columns': attrs.columns }) } }; },
   parseHTML() { return [{ tag: 'section[data-manuscript-columns]' }]; },
-  renderHTML({ HTMLAttributes }) { return ['section', mergeAttributes(HTMLAttributes, { class: 'manuscript-columns' }), 0]; },
+  renderHTML({ HTMLAttributes }) {
+    const columns = Math.min(3, Math.max(2, Number(HTMLAttributes['data-manuscript-columns']) || 2));
+    return ['section', mergeAttributes(HTMLAttributes, { class: 'manuscript-columns', style: `column-count:${columns};` }), 0];
+  },
 });
 const ColumnBreak = Node.create({
   name: 'columnBreak',
