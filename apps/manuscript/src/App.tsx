@@ -119,6 +119,9 @@ export default function App() {
   const [zoom, setZoom] = useState(100);
   const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkValue, setLinkValue] = useState('https://');
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
   const [docFilter, setDocFilter] = useState('');
@@ -525,7 +528,7 @@ export default function App() {
     try {
       const blob = await createDocxBlob(editor?.getHTML() ?? '<p></p>');
       download(safeName(title) + '.docx', blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    } catch (error) { console.error(error); alert('DOCX export could not complete in this browser.'); }
+    } catch (error) { console.error(error); setNoticeMessage('DOCX export could not complete in this browser.'); }
   };
   const importFile = async (file?: File) => {
     if (!file || !editor) return;
@@ -536,7 +539,7 @@ export default function App() {
         const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }); html = result.value; if (result.messages.length) console.info('DOCX import notes:', result.messages);
       } else if (file.name.toLowerCase().endsWith('.html') || file.type === 'text/html') html = await file.text();
       else if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) html = '<p>' + (await file.text()).split(/\r?\n/).map(s => s.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('</p><p>') + '</p>';
-      else { alert('Supported imports: DOCX, HTML and TXT. ODT import is not wired up yet.'); return; }
+      else { setNoticeMessage('Supported imports: DOCX, HTML and TXT. ODT import is not available yet.'); return; }
       await flushSave();
       const now = Date.now();
       const doc = { id: makeId(), title: file.name.replace(/\.(docx|html?|txt)$/i, ''), content: html || starter, pageColor: '#ffffff', pageLayout: DEFAULT_PAGE_LAYOUT, createdAt: now, updatedAt: now };
@@ -553,7 +556,7 @@ export default function App() {
       setActiveId(doc.id); setOpenTabIds(ids => ids.includes(doc.id) ? ids : [...ids, doc.id]); setTitle(doc.title);
       editor.commands.setContent(doc.content, { emitUpdate: false });
       setSaved(navigator.onLine ? 'saved' : 'offline');
-    } catch (error) { console.error(error); alert('That document could not be imported.'); }
+    } catch (error) { console.error(error); setNoticeMessage('That document could not be imported.'); }
   };
   const findReplace = () => {
     if (!editor || !query) return;
@@ -564,7 +567,7 @@ export default function App() {
       const index = node.text.toLocaleLowerCase().indexOf(needle);
       if (index >= 0) matches.push({ from: pos + index, to: pos + index + query.length });
     });
-    if (!matches.length) { alert('No match found.'); return; }
+    if (!matches.length) { setNoticeMessage('No match found.'); return; }
     editor.chain().focus().setTextSelection(matches[0]).run();
   };
   const replaceAll = () => {
@@ -582,7 +585,7 @@ export default function App() {
         offset = index + query.length;
       }
     });
-    if (!matches.length) { alert('No matches found.'); return; }
+    if (!matches.length) { setNoticeMessage('No matches found.'); return; }
     const chain = editor.chain().focus();
     matches.reverse().forEach(match => chain.insertContentAt(match, replace));
     chain.run();
@@ -600,8 +603,8 @@ export default function App() {
   };
   const insertImageFile = async (file?: File) => {
     if (!file || !editor) return;
-    if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) { alert('Choose a PNG, JPEG, WebP or GIF image.'); return; }
-    if (file.size > 12 * 1024 * 1024) { alert('Please choose an image smaller than 12 MB.'); return; }
+    if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) { setNoticeMessage('Choose a PNG, JPEG, WebP or GIF image.'); return; }
+    if (file.size > 12 * 1024 * 1024) { setNoticeMessage('Please choose an image smaller than 12 MB.'); return; }
     try {
       let imageBlob: Blob = file;
       if (file.type !== 'image/gif') {
@@ -630,11 +633,11 @@ export default function App() {
         setImageAlignment('center');
         setImageDialogOpen(true);
       };
-      reader.onerror = () => alert('The image could not be read.');
+      reader.onerror = () => setNoticeMessage('The image could not be read.');
       reader.readAsDataURL(imageBlob);
     } catch (error) {
       console.error('Image insertion failed:', error);
-      alert('This image could not be prepared. Try a PNG, JPEG or WebP file.');
+      setNoticeMessage('This image could not be prepared. Try a PNG, JPEG or WebP file.');
     }
   };
   const insertTable = () => { setTableRows(3); setTableCols(3); setTableHeader(true); setTableStyle('grid'); setTableWidth('100%'); setTableDialogOpen(true); };
@@ -712,7 +715,7 @@ export default function App() {
     if (!editor) return;
     const { from, to } = editor.state.selection;
     const word = editor.state.doc.textBetween(from, to, ' ').trim();
-    if (!/^[A-Za-z][A-Za-z'-]*$/.test(word)) { alert('Select one word in the document first.'); return; }
+    if (!/^[A-Za-z][A-Za-z'-]*$/.test(word)) { setNoticeMessage('Select one word in the document first.'); return; }
     thesaurusSelectionRef.current = { from, to };
     setThesaurusWord(word);
     setThesaurusResults([]);
@@ -734,11 +737,17 @@ export default function App() {
   };
   const setLink = () => {
     const previous = editor?.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Enter a web address', previous || 'https://');
-    if (url === null) return;
-    if (!url.trim()) { editor?.chain().focus().unsetLink().run(); return; }
-    const normalized = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
-    editor?.chain().focus().setLink({ href: normalized, target: '_blank', rel: 'noopener noreferrer' }).run();
+    setLinkValue(previous || 'https://');
+    setLinkDialogOpen(true);
+  };
+  const applyLink = () => {
+    const url = linkValue.trim();
+    if (!url) editor?.chain().focus().unsetLink().run();
+    else {
+      const normalized = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
+      editor?.chain().focus().setLink({ href: normalized, target: '_blank', rel: 'noopener noreferrer' }).run();
+    }
+    setLinkDialogOpen(false);
   };
   const applyLineHeight = (value: string) => editor?.chain().focus().updateAttributes('paragraph', { lineHeight: value }).run();
   const insertSectionBreak = () => editor?.chain().focus().insertContent({ type: 'sectionBreak', attrs: { kind: 'next-page' } }).run();
@@ -890,7 +899,9 @@ export default function App() {
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span className="status-language">English (United States)</span><span className="zoom-controls" data-tour="editor-zoom"><button type="button" onClick={() => setZoom(v => Math.max(50, v - 10))} aria-label="Zoom out" title="Zoom out"><Minus size={13}/></button><button type="button" onClick={() => setZoom(100)} title="Reset zoom">{zoom}%</button><button type="button" onClick={() => setZoom(v => Math.min(200, v + 10))} aria-label="Zoom in" title="Zoom in"><Plus size={13}/></button><span>{pageLayout.size} · {pageLayout.orientation}</span></span></footer>
       </section>
     </div>
-    {pendingCloseId && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPendingCloseId(null);}}><section className="settings-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-document-title"><header><div><p className="eyebrow">MANUSCRIPT · DOCUMENT</p><h2 id="close-document-title">Save changes before closing?</h2></div><button className="icon-btn" onClick={()=>setPendingCloseId(null)} aria-label="Keep document open"><X size={17}/></button></header><p className="settings-note">This document has changes that have not finished saving. Save them to this device before closing, or discard the pending edits.</p><footer><button className="text-btn" onClick={()=>setPendingCloseId(null)}>Keep editing</button><button className="secondary-action" onClick={()=>void resolveCloseTab(true)}>Discard changes</button><button className="primary-action" onClick={()=>void resolveCloseTab(false)}><Check size={15}/> Save and close</button></footer></section></div>}
+    {noticeMessage && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNoticeMessage(null);}}><section className="settings-dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="notice-title"><header><div><p className="eyebrow">MANUSCRIPT</p><h2 id="notice-title">A quick note</h2></div><button className="icon-btn" onClick={()=>setNoticeMessage(null)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">{noticeMessage}</p><footer><button className="primary-action" onClick={()=>setNoticeMessage(null)}><Check size={15}/> OK</button></footer></section></div>}
+     {linkDialogOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setLinkDialogOpen(false);}}><section className="settings-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="link-dialog-title"><header><div><p className="eyebrow">MANUSCRIPT · INSERT</p><h2 id="link-dialog-title">Add a link</h2></div><button className="icon-btn" onClick={()=>setLinkDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Web address<input autoFocus value={linkValue} onChange={e=>setLinkValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')applyLink();if(e.key==='Escape')setLinkDialogOpen(false);}} placeholder="https://example.com"/></label><footer><button className="text-btn" onClick={()=>{editor?.chain().focus().unsetLink().run();setLinkDialogOpen(false);}}>Remove link</button><button className="secondary-action" onClick={()=>setLinkDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyLink}><Check size={15}/> Apply link</button></footer></section></div>}
+     {pendingCloseId && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPendingCloseId(null);}}><section className="settings-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-document-title"><header><div><p className="eyebrow">MANUSCRIPT · DOCUMENT</p><h2 id="close-document-title">Save changes before closing?</h2></div><button className="icon-btn" onClick={()=>setPendingCloseId(null)} aria-label="Keep document open"><X size={17}/></button></header><p className="settings-note">This document has changes that have not finished saving. Save them to this device before closing, or discard the pending edits.</p><footer><button className="text-btn" onClick={()=>setPendingCloseId(null)}>Keep editing</button><button className="secondary-action" onClick={()=>void resolveCloseTab(true)}>Discard changes</button><button className="primary-action" onClick={()=>void resolveCloseTab(false)}><Check size={15}/> Save and close</button></footer></section></div>}
      {thesaurusOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setThesaurusOpen(false);}}><section className="settings-dialog thesaurus-dialog" role="dialog" aria-modal="true" aria-labelledby="thesaurus-title"><header><div><p className="eyebrow">MANUSCRIPT · WRITING</p><h2 id="thesaurus-title">Thesaurus</h2></div><button className="icon-btn" onClick={()=>setThesaurusOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Offline suggestions for <strong>{thesaurusWord}</strong>. Your selected text stays on this device.</p>{thesaurusLoading ? <p className="settings-note">Finding alternatives…</p> : thesaurusError ? <p className="settings-note">{thesaurusError}</p> : <div className="thesaurus-results">{thesaurusResults.map(word=><button key={word} className="secondary-action" onClick={()=>replaceWithSynonym(word)}>{word}</button>)}</div>}<footer><button className="secondary-action" onClick={()=>setThesaurusOpen(false)}>Close</button></footer></section></div>}
     {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
     {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
