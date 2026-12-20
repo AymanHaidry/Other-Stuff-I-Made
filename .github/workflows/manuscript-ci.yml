@@ -2,7 +2,7 @@ name: Manuscript CI
 
 on:
   push:
-    branches: [north-production, north-desktop-pagination]
+    branches: [north-production, north-desktop-pagination, manuscript-phase1-complete]
     paths:
       - 'apps/manuscript/**'
       - '.github/workflows/manuscript-ci.yml'
