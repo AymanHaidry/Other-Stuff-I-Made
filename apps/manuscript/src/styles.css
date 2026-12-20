@@ -511,7 +511,7 @@
   .settings-dialog footer .text-btn { flex-basis: 100%; }
   .settings-grid { gap: 12px; }
 }
-.page-scroll:has(.rm-page) .paper::before { display: none; }
+.page-scroll:has(#pages > .rm-page-break > .page) .paper::before { display: none; }
 
 
 /* Final interface finish: one quiet, consistent surface language */
@@ -787,7 +787,7 @@ body { overflow:hidden; background:#fff; }
   .page-scroll > .paper { width:100%; max-width:100%; min-height:100%; padding:0; margin:0; box-shadow:none; }
   .page-scroll .rm-with-pagination { width:100%!important; max-width:100%!important; zoom:1!important; }
   .page-scroll .rm-with-pagination #pages { width:100%!important; }
-  .page-scroll .rm-with-pagination .rm-page { width:100%!important; max-width:100%!important; min-width:0!important; margin:0 auto 12px!important; padding-inline:clamp(14px,4vw,26px)!important; box-shadow:0 2px 12px rgba(0,0,0,.07)!important; }
+  .page-scroll .rm-with-pagination #pages > .rm-page-break > .page { width:100%!important; max-width:100%!important; min-width:0!important; margin:0 auto 12px!important; padding-inline:clamp(14px,4vw,26px)!important; box-shadow:0 2px 12px rgba(0,0,0,.07)!important; }
   .page-scroll .manuscript-content { font-size:16px; line-height:1.65; overflow-wrap:anywhere; }
   .statusbar { min-height:34px; height:auto; padding:5px 9px; gap:8px; font-size:10px; flex-wrap:wrap; }
   .status-language { display:none; }
