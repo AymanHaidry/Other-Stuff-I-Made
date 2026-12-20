@@ -755,7 +755,7 @@ export default function App() {
   const toggleColumns = (columns: number) => {
     if (!editor) return;
     const chain = editor.chain().focus();
-    if (editor.isActive('columnLayout')) chain.lift().run();
+    if (editor.isActive('columnLayout')) chain.lift('columnLayout').run();
     else chain.wrapIn('columnLayout', { columns }).run();
   };
   const addLink = setLink;

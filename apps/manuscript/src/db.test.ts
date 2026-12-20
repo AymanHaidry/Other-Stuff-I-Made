@@ -82,6 +82,8 @@ describe('Manuscript local document store', () => {
         border: true,
         borderColor: '#aabbcc',
         headerFooterColor: '#334455',
+        headerText: 'Header',
+        footerText: 'Footer',
         pageNumberPosition: 'header-center',
         pageNumberFormat: 'total',
         showFirstPageNumber: false,
