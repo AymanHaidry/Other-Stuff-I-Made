@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 test('primary editor flow, dialogs and local autosave survive reload', async ({ page }) => {
-  await page.route('https://api.datamuse.com/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ word: 'restored' }]) }));
   await page.goto('/');
   await page.getByRole('button', { name: /New document/i }).click();
 
@@ -62,6 +61,15 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await pageSetupDialog.getByLabel('Orientation').selectOption('Landscape');
   await pageSetupDialog.getByLabel('Top').fill('20');
   await pageSetupDialog.getByLabel('Show page border').check();
+  await pageSetupDialog.getByLabel('Border colour').evaluate(element => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, '#aabbcc');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await pageSetupDialog.getByLabel('Header text').fill('North header');
+  await pageSetupDialog.getByLabel('Footer text').fill('North footer');
   await pageSetupDialog.getByLabel('Header / footer colour').evaluate(element => {
     const input = element as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -81,6 +89,8 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(paginatedEditor).toHaveCSS('--rm-page-width', '1056px');
   await expect(paginatedEditor).toHaveCSS('--rm-page-height', '816px');
   await expect(page.locator('.rm-page-header').first()).toHaveCSS('color', 'rgb(51, 68, 85)');
+  await expect(page.locator('.rm-page-header').first()).toContainText('North header');
+  await expect(page.locator('.rm-page-footer').first()).toContainText('North footer');
   await expect(page.locator('#pages > .rm-page-break > .page').first()).toHaveCSS('border-top-color', 'rgb(170, 187, 204)');
 
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
@@ -189,4 +199,59 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await page.getByRole('button', { name: 'Toggle appearance' }).click();
   await page.getByRole('button', { name: /Imported note/ }).click();
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Imported note');
+});
+
+
+test('section and column layout controls insert document structure', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /New document/i }).click();
+  const editor = page.locator('.ProseMirror');
+  await editor.fill('A paragraph that can be laid out in columns.');
+  await editor.click();
+  await page.getByTitle('Wrap selection in two columns').click();
+  await expect(editor.locator('.manuscript-columns')).toHaveCount(1);
+  await page.getByTitle('Insert section break').click();
+  await expect(editor.locator('.manuscript-section-break')).toHaveCount(1);
+  await page.getByTitle('Insert column break').click();
+  await expect(editor.locator('.manuscript-column-break')).toHaveCount(1);
+});
+
+test('multiple document tabs and mobile layout remain usable', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /New document/i }).click();
+  const title = page.getByRole('textbox', { name: 'Document title' });
+  const editor = page.locator('.ProseMirror');
+  await title.fill('First note');
+  await editor.fill('First document content.');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5_000 });
+
+  await page.locator('.document-tab-new').click();
+  await title.fill('Second note');
+  await editor.fill('Second document content.');
+  await expect(page.locator('.document-tab')).toHaveCount(2);
+  await page.locator('.document-tab').first().locator('.document-tab-select').click();
+  await expect(title).toHaveValue('First note');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.toolbar')).toBeVisible();
+  await expect(page.getByTitle('Insert table')).toBeVisible();
+  const horizontalOverflow = await page.locator('.page-scroll').evaluate(element => element.scrollWidth - element.clientWidth);
+  expect(horizontalOverflow).toBeLessThanOrEqual(1);
+
+  await page.locator('.document-tab-new').click();
+  await title.fill('Third note');
+  await editor.fill('Pending edits should be confirmed before closing.');
+  await page.locator('.document-tab.active .document-tab-close').click();
+  const closeDialog = page.getByRole('dialog', { name: 'Save changes before closing?' });
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.getByRole('button', { name: 'Save and close' }).click();
+  await expect(title).toHaveValue('First note');
+
+  await page.getByRole('button', { name: 'Documents' }).click();
+  const secondCard = page.locator('.library-doc-wrap').filter({ hasText: 'Second note' });
+  await secondCard.locator('.library-doc-delete').click();
+  const deleteDialog = page.getByRole('dialog', { name: 'Delete this document?' });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(page.locator('.library-doc-wrap').filter({ hasText: 'Second note' })).toHaveCount(0);
 });

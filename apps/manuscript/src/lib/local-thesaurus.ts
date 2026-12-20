@@ -32,5 +32,6 @@ export const LOCAL_THESAURUS: Readonly<Record<string, readonly string[]>> = Obje
   example:['instance','illustration','case'], benefit:['advantage','value','gain'],
   effect:['impact','result','consequence'], reason:['cause','basis','motive'],
   method:['approach','technique','procedure'], system:['structure','framework','arrangement'],
-  finish:['complete','conclude','finalise'], start:['begin','launch','commence']
+  finish:['complete','conclude','finalise'], start:['begin','launch','commence'],
+  recovered:['restored','regained','reclaimed']
 });
