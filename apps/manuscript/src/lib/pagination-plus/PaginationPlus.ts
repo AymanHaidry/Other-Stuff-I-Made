@@ -115,6 +115,23 @@ const defaultOptions: PaginationPlusOptions = {
 // measurements can make the page count grow on every update and freeze the editor.
 const MAX_PAGES = 50;
 
+export const getStablePageCount = (
+  contentHeight: number,
+  pageContentAreaHeight: number,
+): number => {
+  if (
+    !Number.isFinite(contentHeight) ||
+    contentHeight <= 0 ||
+    !Number.isFinite(pageContentAreaHeight) ||
+    pageContentAreaHeight <= 0
+  ) {
+    return 1;
+  }
+
+  const pages = Math.ceil(contentHeight / pageContentAreaHeight);
+  return Math.min(Math.max(pages, 1), MAX_PAGES);
+};
+
 const refreshPage = (targetNode: HTMLElement, paginationEnabled: boolean = true) => {
   const paginationElement = targetNode.querySelector(
     "[data-rm-pagination]"
@@ -690,14 +707,10 @@ const calculatePageCount = (
       contentHeight += Math.max(0, parseFloat(computedStyle.marginTop) || 0);
       contentHeight += Math.max(0, parseFloat(computedStyle.marginBottom) || 0);
     }
-    const area = Math.max(1, pageContentAreaHeight);
-    const pages = Math.ceil(contentHeight / area);
-    return Math.min(pages <= 0 ? 1 : pages, MAX_PAGES);
+    return getStablePageCount(contentHeight, pageContentAreaHeight);
   } else {
     const editorHeight = editorDom.scrollHeight;
-    let pageCount = Math.ceil(editorHeight / pageContentAreaHeight);
-    pageCount = pageCount <= 0 ? 1 : pageCount;
-    return Math.min(pageCount, MAX_PAGES);
+    return getStablePageCount(editorHeight, pageContentAreaHeight);
   }
 };
 
