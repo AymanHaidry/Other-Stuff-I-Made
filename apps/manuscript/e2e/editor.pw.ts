@@ -8,6 +8,12 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await title.fill('Browser regression draft');
   const editor = page.locator('.ProseMirror');
   await expect(editor).toBeVisible();
+  // The newly mounted editor must settle on one real page before accepting input.
+  const initialPages = editor.locator('#pages > .rm-page-break');
+  await expect.poll(() => initialPages.count(), { timeout: 10_000 }).toBeLessThanOrEqual(3);
+  const initialPageCount = await initialPages.count();
+  await page.waitForTimeout(1_200);
+  await expect(initialPages).toHaveCount(initialPageCount);
   await editor.click();
   await editor.fill('Autosave survives a browser reload.');
 
