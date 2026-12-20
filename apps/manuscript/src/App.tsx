@@ -15,6 +15,7 @@ import { PaginationPlus } from 'tiptap-pagination-plus';
 import { MANUSCRIPT_PAGINATION } from './lib/pagination';
 import { db, saveDocument, DEFAULT_PAGE_LAYOUT, normalizePageLayout, type ManuscriptDocument, type PageLayout } from './db';
 import { createDocxBlob } from './lib/docx-export';
+import { LOCAL_THESAURUS } from './lib/local-thesaurus';
 import { Bold, Italic, Underline as UnderlineIcon, Heading1, Heading2, List, ListOrdered, Quote, Undo2, Redo2, FilePlus, Download, Upload, Search, Moon, Sun, Focus, Table as TableIcon, ImagePlus, Link as LinkIcon, Printer, PanelLeftOpen, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Smile, HelpCircle, ChevronLeft, ChevronRight, Plus, Minus, Trash2, Superscript as SuperscriptIcon, Subscript as SubscriptIcon, Palette, Settings2, X, Check, SpellCheck, BookA } from 'lucide-react';
 
 const starter = '<h1>Untitled document</h1><p>Start writing.</p>';
@@ -38,11 +39,13 @@ const RichTextStyle = Mark.create({
 const FONT_SIZES = ['8pt','9pt','10pt','10.5pt','11pt','12pt','13pt','14pt','16pt','18pt','20pt','22pt','24pt','26pt','28pt','32pt','36pt','48pt','60pt','72pt'];
 const EMOJIS = ['😀','😃','😄','😁','😅','😂','🙂','😉','😊','😍','🤔','😎','🥳','😭','👍','👎','👏','🙏','💡','🔥','⭐','✨','❤️','💙','🎉','📌','📎','✍️','📚','📝','✅','❌','⚡','🌍','🚀','☕','🌱','🎯'];
 const TUTORIAL_STEPS = [
- {target:'library-new',title:'Create your first document',body:'Start with a blank page. Your document is saved on this device as you write.'},
- {target:'editor-font',title:'Choose your typeface',body:'Pick from common Windows, macOS and web-safe font families. A font appears only if it is installed on this device.'},
- {target:'editor-format',title:'Format as you write',body:'Use emphasis, headings, lists, alignment, highlighting and text colour without leaving the page.'},
- {target:'editor-insert',title:'Build beyond paragraphs',body:'Insert images, links, emoji and tables. Table tools let you expand or remove rows and columns.'},
- {target:'editor-save',title:'Your work stays yours',body:'Manuscript autosaves locally. Export important documents regularly; device storage is not a cloud backup.'}
+ {target:'library-new',title:'Start with a document',body:'Create a blank document or open an existing DOCX, HTML or TXT file. Your library stays on this device.'},
+ {target:'editor-tabs',title:'Work across documents',body:'Keep several documents open in tabs. Switch between them without returning to the library; close a tab when you are finished.'},
+ {target:'editor-font',title:'Set your typography',body:'Choose a typeface, text style and size. Fonts depend on what is installed on your device.'},
+ {target:'editor-format',title:'Write and format',body:'Use headings, emphasis, lists, alignment, undo and redo. The toolbar can scroll horizontally on smaller screens.'},
+ {target:'editor-insert',title:'Add content',body:'Insert tables, images, links and emoji. Select an image or table to reveal its contextual settings.'},
+ {target:'editor-zoom',title:'Choose your view',body:'Adjust page zoom while writing. On a phone, the editor switches to a touch-first, fluid-width layout.'},
+ {target:'editor-save',title:'Your work is saved locally',body:'Autosave writes to this device. Export or back up important work; local storage is not cloud backup.'}
 ];
 const LineHeight = Extension.create({
  name:'lineHeight',
@@ -76,6 +79,11 @@ export default function App() {
   const [dark, setDark] = useState(false);
   const [focus, setFocus] = useState(false);
   const [screen, setScreen] = useState<'library' | 'editor'>('library');
+  const [openTabIds, setOpenTabIds] = useState<string[]>(() => {
+    try { const stored = JSON.parse(sessionStorage.getItem('manuscript-open-tabs') || '[]'); return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []; }
+    catch { return []; }
+  });
+  const [zoom, setZoom] = useState(100);
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
   const [docFilter, setDocFilter] = useState('');
@@ -171,6 +179,16 @@ export default function App() {
   });
 
   useEffect(() => { if (editor) editor.view.dom.setAttribute('spellcheck', String(spellcheckEnabled)); }, [editor, spellcheckEnabled]);
+  useEffect(() => {
+    try { sessionStorage.setItem('manuscript-open-tabs', JSON.stringify(openTabIds)); } catch { /* storage may be unavailable */ }
+  }, [openTabIds]);
+  useEffect(() => {
+    const warnBeforeExit = (event: BeforeUnloadEvent) => {
+      if (saved === 'saving') { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', warnBeforeExit);
+    return () => window.removeEventListener('beforeunload', warnBeforeExit);
+  }, [saved]);
 
   const active = useMemo(() => docs.find(d => d.id === activeId), [docs, activeId]);
   const visibleDocs = useMemo(() => docs.filter(d => d.title.toLocaleLowerCase().includes(docFilter.toLocaleLowerCase())), [docs, docFilter]);
@@ -386,11 +404,13 @@ export default function App() {
     setScreen('editor');
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setActiveId(doc.id);
+    setOpenTabIds(ids => ids.includes(doc.id) ? ids : [...ids, doc.id]);
     setTitle(doc.title);
     editor?.commands.setContent(starter, { emitUpdate: false });
     setSaved(navigator.onLine ? 'saved' : 'offline');
   };
   const openDocument = async (doc: ManuscriptDocument) => {
+    setOpenTabIds(ids => ids.includes(doc.id) ? ids : [...ids, doc.id]);
     if (doc.id === activeIdRef.current && screen === 'editor') return;
     await flushSave();
     activeIdRef.current = doc.id;
@@ -405,6 +425,19 @@ export default function App() {
     setTitle(doc.title);
     editor?.commands.setContent(doc.content, { emitUpdate: false });
     setSaved(navigator.onLine ? 'saved' : 'offline');
+  };
+  const closeDocumentTab = async (id: string) => {
+    if (id === activeIdRef.current) await flushSave();
+    const remaining = openTabIds.filter(tabId => tabId !== id);
+    setOpenTabIds(remaining);
+    if (id !== activeIdRef.current) return;
+    const next = docs.find(doc => remaining.includes(doc.id));
+    if (next) await openDocument(next);
+    else { activeIdRef.current = ''; setActiveId(''); setScreen('library'); }
+  };
+  const switchDocumentTab = async (id: string) => {
+    const doc = docs.find(item => item.id === id);
+    if (doc) await openDocument(doc);
   };
   const rename = async (value: string) => {
     titleRef.current = value;
@@ -442,7 +475,7 @@ export default function App() {
       applyPageLayout(DEFAULT_PAGE_LAYOUT);
       setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
       setScreen('editor');
-      setActiveId(doc.id); setTitle(doc.title);
+      setActiveId(doc.id); setOpenTabIds(ids => ids.includes(doc.id) ? ids : [...ids, doc.id]); setTitle(doc.title);
       editor.commands.setContent(doc.content, { emitUpdate: false });
       setSaved(navigator.onLine ? 'saved' : 'offline');
     } catch (error) { console.error(error); alert('That document could not be imported.'); }
@@ -612,13 +645,9 @@ export default function App() {
     setThesaurusLoading(true);
     setThesaurusOpen(true);
     try {
-      const response = await fetch(`https://api.datamuse.com/words?rel_syn=${encodeURIComponent(word)}&max=16`);
-      if (!response.ok) throw new Error('The thesaurus service is unavailable.');
-      const results = await response.json() as Array<{word?:string}>;
-      setThesaurusResults(results.map(item => item.word || '').filter(Boolean));
-      if (!results.length) setThesaurusError('No synonyms were found for this word.');
-    } catch {
-      setThesaurusError('Could not reach the online thesaurus. Check your connection and try again.');
+      const results = [...(LOCAL_THESAURUS[word.toLocaleLowerCase()] || [])];
+      setThesaurusResults(results);
+      if (!results.length) setThesaurusError('No local suggestions are available for this word yet. The offline thesaurus is a curated starter vocabulary.');
     } finally { setThesaurusLoading(false); }
   };
   const replaceWithSynonym = (word: string) => {
@@ -705,6 +734,17 @@ export default function App() {
             <input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/>
           </div>
         </div>
+        <nav className="document-tabs" data-tour="editor-tabs" aria-label="Open documents">
+          {openTabIds.map(id => {
+            const doc = docs.find(item => item.id === id);
+            if (!doc) return null;
+            return <div key={id} className={id === activeId ? 'document-tab active' : 'document-tab'}>
+              <button type="button" className="document-tab-select" onClick={() => void switchDocumentTab(id)} title={doc.title}>{doc.title}</button>
+              <button type="button" className="document-tab-close" onClick={() => void closeDocumentTab(id)} aria-label={`Close ${doc.title}`} title="Close tab"><X size={13}/></button>
+            </div>;
+          })}
+          <button type="button" className="document-tab-new" onClick={() => void createDocument()} aria-label="New document" title="New document"><Plus size={15}/></button>
+        </nav>
         {searchOpen && <div className="modal-backdrop find-modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setSearchOpen(false);}}><section className="settings-dialog find-dialog" role="dialog" aria-modal="true" aria-labelledby="find-dialog-title"><header><div><p className="eyebrow">MANUSCRIPT · EDIT</p><h2 id="find-dialog-title">Find and replace</h2></div><button className="icon-btn" onClick={() => setSearchOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Find<input autoFocus placeholder="Search in this document" value={query} onChange={e => setQuery(e.target.value)}/></label><label className="settings-field">Replace with<input placeholder="Replacement text" value={replace} onChange={e => setReplace(e.target.value)}/></label><footer><button className="text-btn" onClick={() => setSearchOpen(false)}>Close</button><button className="secondary-action" onClick={findReplace}>Find next</button><button className="secondary-action" onClick={replaceCurrent}>Replace</button><button className="primary-action" onClick={replaceAll}>Replace all</button></footer></section></div>}
         <div className="toolbar" role="toolbar" aria-label="Formatting tools">
           <select data-tour="editor-font" data-ribbon="home" aria-label="Font family" value={fontFamily} onChange={e => applyFontFamily(e.target.value)}>{FONT_FAMILIES.map(font => <option key={font} value={font}>{font}</option>)}</select>
@@ -739,7 +779,7 @@ export default function App() {
         </div>
         {emojiOpen && <div className="emoji-popover" role="group" aria-label="Emoji picker">{EMOJIS.map(emoji => <button key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
         <div className="page-scroll" onContextMenu={openContextMenu} onClick={() => contextMenu && setContextMenu(null)}
-          style={{'--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`,'--page-border':pageLayout.border?`1px solid ${pageLayout.borderColor}`:'0','--page-width':`${pageWidthPx}px`,'--header-footer-color':pageLayout.headerFooterColor || '#777777'} as React.CSSProperties}>
+          style={{'--editor-zoom': zoom / 100, '--page-color': pageColor, '--page-text-color': readableTextColor(pageColor), '--watermark-text': watermarkText ? `"${watermarkText.replace(/\\/g,'\\\\').replace(/"/g,'\\"')}"` : 'none','--watermark-opacity': watermarkOpacity,'--watermark-color':watermarkColor,'--watermark-size':`${watermarkSize}px`,'--watermark-angle':`${watermarkAngle}deg`,'--page-border':pageLayout.border?`1px solid ${pageLayout.borderColor}`:'0','--page-width':`${pageWidthPx}px`,'--header-footer-color':pageLayout.headerFooterColor || '#777777'} as React.CSSProperties}>
           <article className="paper"><EditorContent editor={editor}/></article>
           {contextMenu && <div className="element-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} onClick={event => event.stopPropagation()}>
             {contextMenu.type === 'image' ? <>
@@ -758,10 +798,10 @@ export default function App() {
             </>}
           </div>}
         </div>
-        <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span>English (United States)</span><span>{pageLayout.size} · {pageLayout.orientation} · 100%</span></footer>
+        <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span className="status-language">English (United States)</span><span className="zoom-controls" data-tour="editor-zoom"><button type="button" onClick={() => setZoom(v => Math.max(50, v - 10))} aria-label="Zoom out" title="Zoom out"><Minus size={13}/></button><button type="button" onClick={() => setZoom(100)} title="Reset zoom">{zoom}%</button><button type="button" onClick={() => setZoom(v => Math.min(200, v + 10))} aria-label="Zoom in" title="Zoom in"><Plus size={13}/></button><span>{pageLayout.size} · {pageLayout.orientation}</span></span></footer>
       </section>
     </div>
-    {thesaurusOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setThesaurusOpen(false);}}><section className="settings-dialog thesaurus-dialog" role="dialog" aria-modal="true" aria-labelledby="thesaurus-title"><header><div><p className="eyebrow">MANUSCRIPT · WRITING</p><h2 id="thesaurus-title">Thesaurus</h2></div><button className="icon-btn" onClick={()=>setThesaurusOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Synonyms for <strong>{thesaurusWord}</strong>. The selected word is sent to an online thesaurus only when you request a lookup.</p>{thesaurusLoading ? <p className="settings-note">Finding alternatives…</p> : thesaurusError ? <p className="settings-note">{thesaurusError}</p> : <div className="thesaurus-results">{thesaurusResults.map(word=><button key={word} className="secondary-action" onClick={()=>replaceWithSynonym(word)}>{word}</button>)}</div>}<footer><button className="secondary-action" onClick={()=>setThesaurusOpen(false)}>Close</button></footer></section></div>}
+    {thesaurusOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setThesaurusOpen(false);}}><section className="settings-dialog thesaurus-dialog" role="dialog" aria-modal="true" aria-labelledby="thesaurus-title"><header><div><p className="eyebrow">MANUSCRIPT · WRITING</p><h2 id="thesaurus-title">Thesaurus</h2></div><button className="icon-btn" onClick={()=>setThesaurusOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Offline suggestions for <strong>{thesaurusWord}</strong>. Your selected text stays on this device.</p>{thesaurusLoading ? <p className="settings-note">Finding alternatives…</p> : thesaurusError ? <p className="settings-note">{thesaurusError}</p> : <div className="thesaurus-results">{thesaurusResults.map(word=><button key={word} className="secondary-action" onClick={()=>replaceWithSynonym(word)}>{word}</button>)}</div>}<footer><button className="secondary-action" onClick={()=>setThesaurusOpen(false)}>Close</button></footer></section></div>}
     {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
     {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
     {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
