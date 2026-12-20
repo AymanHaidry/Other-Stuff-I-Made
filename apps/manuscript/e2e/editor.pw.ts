@@ -106,6 +106,12 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await expect(reopenedEditor.locator('img')).toHaveCount(1);
   await expect(page.locator('.paper')).toHaveCSS('background-color', 'rgb(238, 244, 251)');
   await expect(page.locator('footer.statusbar')).toContainText('Letter · Landscape');
+  // Opening a saved document must settle at its real page count, not keep appending pages.
+  const reopenedPages = reopenedEditor.locator('#pages > .rm-page-break');
+  await expect.poll(() => reopenedPages.count(), { timeout: 10_000 }).toBeLessThanOrEqual(3);
+  const pageCountAfterOpen = await reopenedPages.count();
+  await page.waitForTimeout(1_200);
+  await expect(reopenedPages).toHaveCount(pageCountAfterOpen);
   await page.getByRole('button', { name: 'Page setup' }).click();
   const persistedLayout = page.getByRole('dialog', { name: 'Page setup' });
   await expect(persistedLayout.getByLabel('Page number position')).toHaveValue('header-center');
