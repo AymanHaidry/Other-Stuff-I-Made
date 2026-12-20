@@ -117,6 +117,8 @@ export default function App() {
     catch { return []; }
   });
   const [zoom, setZoom] = useState(100);
+  const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [fontFamily, setFontFamily] = useState('Arial');
   const [fontSize, setFontSize] = useState('11pt');
   const [docFilter, setDocFilter] = useState('');
@@ -459,7 +461,32 @@ export default function App() {
     editor?.commands.setContent(doc.content, { emitUpdate: false });
     setSaved(navigator.onLine ? 'saved' : 'offline');
   };
+  const resolveCloseTab = async (discard: boolean) => {
+    const id = pendingCloseId;
+    if (!id) return;
+    const wasActive = id === activeIdRef.current;
+    if (wasActive) {
+      if (discard) {
+        window.clearTimeout(saveTimer.current);
+        const persisted = await db.documents.get(id);
+        if (persisted) editor?.commands.setContent(persisted.content, { emitUpdate: false });
+        setSaved(navigator.onLine ? 'saved' : 'offline');
+      } else await flushSave();
+    }
+    const remaining = openTabIds.filter(tabId => tabId !== id);
+    setOpenTabIds(remaining);
+    setPendingCloseId(null);
+    if (wasActive) {
+      const next = docs.find(doc => remaining.includes(doc.id));
+      if (next) await openDocument(next);
+      else { activeIdRef.current = ''; setActiveId(''); setScreen('library'); }
+    }
+  };
   const closeDocumentTab = async (id: string) => {
+    if (id === activeIdRef.current && (saved === 'saving' || saved === 'error')) {
+      setPendingCloseId(id);
+      return;
+    }
     if (id === activeIdRef.current) await flushSave();
     const remaining = openTabIds.filter(tabId => tabId !== id);
     setOpenTabIds(remaining);
@@ -467,6 +494,21 @@ export default function App() {
     const next = docs.find(doc => remaining.includes(doc.id));
     if (next) await openDocument(next);
     else { activeIdRef.current = ''; setActiveId(''); setScreen('library'); }
+  };
+  const deleteDocument = async (id: string) => {
+    const wasActive = id === activeIdRef.current;
+    if (wasActive) await flushSave();
+    const remaining = openTabIds.filter(tabId => tabId !== id);
+    if (wasActive) { activeIdRef.current = ''; setActiveId(''); }
+    await db.documents.delete(id);
+    setOpenTabIds(remaining);
+    setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
+    setDeleteConfirmId(null);
+    if (wasActive) {
+      const next = docs.find(doc => remaining.includes(doc.id) && doc.id !== id);
+      if (next) await openDocument(next);
+      else setScreen('library');
+    }
   };
   const switchDocumentTab = async (id: string) => {
     const doc = docs.find(item => item.id === id);
@@ -746,10 +788,11 @@ export default function App() {
       <div className="library-actions"><button data-tour="library-new" className="primary-action" onClick={() => void createDocument()}><FilePlus size={17}/> New document</button><button className="secondary-action" onClick={() => fileRef.current?.click()}><Upload size={16}/> Open a file</button><input ref={fileRef} type="file" hidden accept=".docx,.html,.htm,.txt" onChange={e => void importFile(e.target.files?.[0])}/></div>
       <div className="library-section-head"><h2>Recent documents</h2><span>{docs.length} {docs.length === 1 ? 'document' : 'documents'}</span></div>
       <div className="library-search"><Search size={15}/><input aria-label="Search documents" placeholder="Search your documents" value={docFilter} onChange={e => setDocFilter(e.target.value)}/></div>
-      {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <button key={doc.id} className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
+      {visibleDocs.length ? <div className="library-grid">{visibleDocs.map(doc => <div key={doc.id} className="library-doc-wrap"><button className="library-doc" onClick={() => void openDocument(doc)}><span className="doc-preview"><span/><span/><span/><span/></span><span className="library-doc-title">{doc.title}</span><span className="library-doc-meta">Edited {new Date(doc.updatedAt).toLocaleDateString()}</span></button><button className="library-doc-delete" type="button" onClick={() => setDeleteConfirmId(doc.id)} aria-label={`Delete ${doc.title}`} title="Delete document"><Trash2 size={15}/></button></div>)}</div> : <div className="library-empty"><p>No documents yet.</p><span>Create your first document or open an existing Word file.</span></div>}
       <div className="library-help"><button className="text-btn" onClick={() => setTutorialStep(0)}><HelpCircle size={15}/> Take the quick tour</button><p className="library-footnote">Stored on this device · Works offline</p></div>
     </section>
-    {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
+    {deleteConfirmId && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setDeleteConfirmId(null);}}><section className="settings-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-document-title"><header><div><p className="eyebrow">MANUSCRIPT · LIBRARY</p><h2 id="delete-document-title">Delete this document?</h2></div><button className="icon-btn" onClick={()=>setDeleteConfirmId(null)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">“{docs.find(doc=>doc.id===deleteConfirmId)?.title || 'This document'}” will be permanently removed from this device. This cannot be undone.</p><footer><button className="secondary-action" onClick={()=>setDeleteConfirmId(null)}>Cancel</button><button className="primary-action danger-action" onClick={()=>void deleteDocument(deleteConfirmId)}><Trash2 size={15}/> Delete permanently</button></footer></section></div>}
+     {tutorialStep !== null && <div className="tutorial-backdrop"><section className="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><p className="eyebrow">MANUSCRIPT · QUICK TOUR · {tutorialStep+1}/{TUTORIAL_STEPS.length}</p><h2 id="tutorial-title">{TUTORIAL_STEPS[tutorialStep].title}</h2><p>{TUTORIAL_STEPS[tutorialStep].body}</p><div className="tutorial-actions"><button className="text-btn" onClick={() => setTutorialStep(null)}>Exit tour</button><span/><button className="secondary-action" disabled={tutorialStep===0} onClick={() => setTutorialStep(tutorialStep-1)}><ChevronLeft size={15}/> Back</button><button className="primary-action" onClick={() => {if(tutorialStep===0){void createDocument();setTutorialStep(1);}else if(tutorialStep===TUTORIAL_STEPS.length-1){setTutorialStep(null);}else{setTutorialStep(tutorialStep+1);}}}>{tutorialStep===TUTORIAL_STEPS.length-1?'Finish':'Next'} <ChevronRight size={15}/></button></div></section></div>}
   </main>;
   return <main className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
     <header className="topbar editor-topbar">
@@ -847,7 +890,8 @@ export default function App() {
         <footer className="statusbar"><span>{wordCount} words · {charCount} characters</span><span className="status-language">English (United States)</span><span className="zoom-controls" data-tour="editor-zoom"><button type="button" onClick={() => setZoom(v => Math.max(50, v - 10))} aria-label="Zoom out" title="Zoom out"><Minus size={13}/></button><button type="button" onClick={() => setZoom(100)} title="Reset zoom">{zoom}%</button><button type="button" onClick={() => setZoom(v => Math.min(200, v + 10))} aria-label="Zoom in" title="Zoom in"><Plus size={13}/></button><span>{pageLayout.size} · {pageLayout.orientation}</span></span></footer>
       </section>
     </div>
-    {thesaurusOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setThesaurusOpen(false);}}><section className="settings-dialog thesaurus-dialog" role="dialog" aria-modal="true" aria-labelledby="thesaurus-title"><header><div><p className="eyebrow">MANUSCRIPT · WRITING</p><h2 id="thesaurus-title">Thesaurus</h2></div><button className="icon-btn" onClick={()=>setThesaurusOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Offline suggestions for <strong>{thesaurusWord}</strong>. Your selected text stays on this device.</p>{thesaurusLoading ? <p className="settings-note">Finding alternatives…</p> : thesaurusError ? <p className="settings-note">{thesaurusError}</p> : <div className="thesaurus-results">{thesaurusResults.map(word=><button key={word} className="secondary-action" onClick={()=>replaceWithSynonym(word)}>{word}</button>)}</div>}<footer><button className="secondary-action" onClick={()=>setThesaurusOpen(false)}>Close</button></footer></section></div>}
+    {pendingCloseId && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPendingCloseId(null);}}><section className="settings-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-document-title"><header><div><p className="eyebrow">MANUSCRIPT · DOCUMENT</p><h2 id="close-document-title">Save changes before closing?</h2></div><button className="icon-btn" onClick={()=>setPendingCloseId(null)} aria-label="Keep document open"><X size={17}/></button></header><p className="settings-note">This document has changes that have not finished saving. Save them to this device before closing, or discard the pending edits.</p><footer><button className="text-btn" onClick={()=>setPendingCloseId(null)}>Keep editing</button><button className="secondary-action" onClick={()=>void resolveCloseTab(true)}>Discard changes</button><button className="primary-action" onClick={()=>void resolveCloseTab(false)}><Check size={15}/> Save and close</button></footer></section></div>}
+     {thesaurusOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setThesaurusOpen(false);}}><section className="settings-dialog thesaurus-dialog" role="dialog" aria-modal="true" aria-labelledby="thesaurus-title"><header><div><p className="eyebrow">MANUSCRIPT · WRITING</p><h2 id="thesaurus-title">Thesaurus</h2></div><button className="icon-btn" onClick={()=>setThesaurusOpen(false)} aria-label="Close"><X size={17}/></button></header><p className="settings-note">Offline suggestions for <strong>{thesaurusWord}</strong>. Your selected text stays on this device.</p>{thesaurusLoading ? <p className="settings-note">Finding alternatives…</p> : thesaurusError ? <p className="settings-note">{thesaurusError}</p> : <div className="thesaurus-results">{thesaurusResults.map(word=><button key={word} className="secondary-action" onClick={()=>replaceWithSynonym(word)}>{word}</button>)}</div>}<footer><button className="secondary-action" onClick={()=>setThesaurusOpen(false)}>Close</button></footer></section></div>}
     {tableDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setTableDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="table-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · LAYOUT</p><h2 id="table-settings-title">Table settings</h2></div><button className="icon-btn" onClick={() => setTableDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid">{!editor.isActive('table') && <><label>Rows<input type="number" min="1" max="30" value={tableRows} onChange={e=>setTableRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="12" value={tableCols} onChange={e=>setTableCols(Number(e.target.value))}/></label></>}<label>Appearance<select value={tableStyle} onChange={e=>setTableStyle(e.target.value)}><option value="grid">Full grid</option><option value="horizontal">Horizontal rules</option><option value="minimal">Minimal</option></select></label><label>Width<select value={tableWidth} onChange={e=>setTableWidth(e.target.value)}><option value="100%">Full width</option><option value="85%">85%</option><option value="70%">70%</option><option value="50%">50%</option></select></label></div>{editor.isActive('table') ? <p className="settings-note">Change the table structure from its right-click menu. These settings control its appearance.</p> : <label className="settings-check"><input type="checkbox" checked={tableHeader} onChange={e=>setTableHeader(e.target.checked)}/> First row is a header</label>}<footer><button className="secondary-action" onClick={()=>setTableDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={confirmInsertTable}><Check size={15}/> {editor.isActive('table')?'Apply settings':'Insert table'}</button></footer></section></div>}
     {imageDialogOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setImageDialogOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="image-settings-title"><header><div><p className="eyebrow">MANUSCRIPT · MEDIA</p><h2 id="image-settings-title">Image settings</h2></div><button className="icon-btn" onClick={() => setImageDialogOpen(false)} aria-label="Close"><X size={17}/></button></header><div className="settings-grid"><label>Image width<select value={imageWidth} onChange={e=>setImageWidth(e.target.value)}><option value="25%">25%</option><option value="40%">40%</option><option value="50%">50%</option><option value="70%">70%</option><option value="85%">85%</option><option value="100%">100%</option></select></label><label>Alignment<select value={imageAlignment} onChange={e=>setImageAlignment(e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label></div><label className="settings-field">Alternative text<input value={imageAlt} onChange={e=>setImageAlt(e.target.value)} placeholder="Describe the image"/></label><footer><button className="secondary-action" onClick={() => setImageDialogOpen(false)}>Cancel</button><button className="primary-action" onClick={applyImageSettings}><Check size={15}/> Apply</button></footer></section></div>}
     {watermarkOpen && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setWatermarkOpen(false);}}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="watermark-title"><header><div><p className="eyebrow">MANUSCRIPT · PAGE DESIGN</p><h2 id="watermark-title">Watermark</h2></div><button className="icon-btn" onClick={() => setWatermarkOpen(false)} aria-label="Close"><X size={17}/></button></header><label className="settings-field">Text<input value={watermarkText} onChange={e=>setWatermarkText(e.target.value)} placeholder="e.g. CONFIDENTIAL"/></label><div className="settings-grid"><label>Opacity<input type="range" min="0.03" max="0.3" step="0.01" value={watermarkOpacity} onChange={e=>setWatermarkOpacity(Number(e.target.value))}/></label><label>Size<input type="range" min="22" max="80" value={watermarkSize} onChange={e=>setWatermarkSize(Number(e.target.value))}/></label><label>Angle<select value={watermarkAngle} onChange={e=>setWatermarkAngle(Number(e.target.value))}><option value="-45">Diagonal</option><option value="0">Horizontal</option><option value="45">Diagonal reverse</option></select></label><label>Colour<input type="color" value={watermarkColor} onChange={e=>setWatermarkColor(e.target.value)}/></label></div><div className="watermark-preview" style={{color:watermarkColor,opacity:watermarkOpacity,fontSize:`${Math.min(36,watermarkSize/1.5)}px`,transform:`rotate(${watermarkAngle}deg)`}}>{watermarkText || 'Your watermark'}</div><footer><button className="text-btn" onClick={()=>{setWatermarkText('');localStorage.removeItem('manuscript-watermark-text');}}>Remove watermark</button><button className="secondary-action" onClick={()=>setWatermarkOpen(false)}>Cancel</button><button className="primary-action" onClick={saveWatermark}><Check size={15}/> Save</button></footer></section></div>}
