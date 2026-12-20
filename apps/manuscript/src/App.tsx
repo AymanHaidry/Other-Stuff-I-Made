@@ -480,7 +480,7 @@ export default function App() {
     setOpenTabIds(remaining);
     setPendingCloseId(null);
     if (wasActive) {
-      const next = docs.find(doc => remaining.includes(doc.id));
+      const next = docs.find(doc => doc.id === remaining[0]);
       if (next) await openDocument(next);
       else { activeIdRef.current = ''; setActiveId(''); setScreen('library'); }
     }
@@ -494,7 +494,7 @@ export default function App() {
     const remaining = openTabIds.filter(tabId => tabId !== id);
     setOpenTabIds(remaining);
     if (id !== activeIdRef.current) return;
-    const next = docs.find(doc => remaining.includes(doc.id));
+    const next = docs.find(doc => doc.id === remaining[0]);
     if (next) await openDocument(next);
     else { activeIdRef.current = ''; setActiveId(''); setScreen('library'); }
   };
@@ -508,7 +508,7 @@ export default function App() {
     setDocs(await db.documents.orderBy('updatedAt').reverse().toArray());
     setDeleteConfirmId(null);
     if (wasActive) {
-      const next = docs.find(doc => remaining.includes(doc.id) && doc.id !== id);
+      const next = docs.find(doc => doc.id === remaining[0]);
       if (next) await openDocument(next);
       else setScreen('library');
     }

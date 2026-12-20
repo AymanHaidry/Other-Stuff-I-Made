@@ -97,7 +97,7 @@ test('primary editor flow, dialogs and local autosave survive reload', async ({ 
   await page.reload();
 
   // App returns to the library; the saved document must still be present and reopenable.
-  const savedDocument = page.getByRole('button', { name: /Browser regression draft/ });
+  const savedDocument = page.locator('.library-doc').filter({ hasText: 'Browser regression draft' });
   await expect(savedDocument).toBeVisible({ timeout: 10_000 });
   await savedDocument.click();
   const reopenedEditor = page.locator('.ProseMirror');
@@ -229,7 +229,7 @@ test('multiple document tabs and mobile layout remain usable', async ({ page }) 
   await title.fill('Second note');
   await editor.fill('Second document content.');
   await expect(page.locator('.document-tab')).toHaveCount(2);
-  await page.locator('.document-tab').first().locator('.document-tab-select').click();
+  await page.locator('.document-tab-select').filter({ hasText: 'First note' }).click();
   await expect(title).toHaveValue('First note');
 
   await page.setViewportSize({ width: 390, height: 844 });
